@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 <header class="top">
@@ -36,6 +36,14 @@
     </form>
     <p id="status" class="muted" aria-live="polite"></p>
     <div id="resultados" class="grade"></div>
+    <div class="lidos" role="group" aria-label="Livros lidos no ano">
+      <div class="lidos-linha">
+        <button type="button" id="lidosMenos" aria-label="Diminuir um livro">−</button>
+        <input id="lidosNum" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" aria-label="Quantidade de livros lidos">
+        <button type="button" id="lidosMais" aria-label="Somar um livro">+</button>
+      </div>
+      <div id="lidosTxt" class="muted"></div>
+    </div>
     <div class="rodape-tela">
       <span class="linha"></span>
       <label class="link">Não achou? Envie uma foto da capa
@@ -94,7 +102,7 @@
   </section>
 </main>
 
-<script src="story.js?v=3"></script>
-<script src="app.js?v=3"></script>
+<script src="story.js?v=4"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

@@ -125,6 +125,30 @@
   $('#q').addEventListener('input', e => { clearTimeout(debounce); debounce = setTimeout(() => buscar(e.target.value), 450); });
   $('#formBusca').addEventListener('submit', e => { e.preventDefault(); clearTimeout(debounce); $('#q').blur(); buscar($('#q').value); });
 
+  /* ---------- livros lidos no ano (um número por ano, salvo no aparelho) ---------- */
+  const anoAtual = () => new Date().getFullYear();
+  const chaveLidos = () => 'marginalia.lidos.' + anoAtual();
+  const lerLidos = () => parseInt(localStorage.getItem(chaveLidos()), 10) || 0;
+  function pintarLidos() {
+    const n = lerLidos();
+    $('#lidosNum').value = n;
+    $('#lidosMenos').disabled = n <= 0;
+    $('#lidosMais').disabled = n >= 999;
+    $('#lidosTxt').textContent = (n === 1 ? 'livro lido em ' : 'livros lidos em ') + anoAtual();
+  }
+  function salvarLidos(n) {
+    localStorage.setItem(chaveLidos(), Math.max(0, Math.min(999, n || 0)));
+    pintarLidos();
+  }
+  $('#lidosMenos').addEventListener('click', () => salvarLidos(lerLidos() - 1));
+  $('#lidosMais').addEventListener('click', () => salvarLidos(lerLidos() + 1));
+  $('#lidosNum').addEventListener('focus', e => e.target.select());
+  $('#lidosNum').addEventListener('change', e => {
+    const n = parseInt(e.target.value.replace(/\D/g, ''), 10);
+    if (Number.isNaN(n)) pintarLidos(); else salvarLidos(n); // vazio ou letra: mantém o que já tinha
+  });
+  $('#lidosNum').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+
   /* ---------- capas com CORS ---------- */
   function carregar(src, cors) {
     return new Promise((ok, erro) => {
@@ -331,7 +355,7 @@
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 
   /* ---------- início ---------- */
-  aplicarTema(); marcarTema();
+  aplicarTema(); marcarTema(); pintarLidos();
   history.replaceState({ tela: 1 }, '');
   ir(1);
 })();
