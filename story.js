@@ -273,7 +273,7 @@
     if (lift) {
       ctx.fillStyle = alpha(t.fg, 0.7);
       ctx.font = font(400, 34);
-      ctx.fillText(d.readCount + (d.readCount === 1 ? ' livro lido em ' : ' livros lidos em ') + d.readYear, W / 2, FOOT_BASE);
+      ctx.fillText(d.readCount + 'ª leitura de ' + d.readYear, W / 2, FOOT_BASE);
     }
   }
 
