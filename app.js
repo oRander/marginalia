@@ -1,0 +1,337 @@
+/* Marginália — app */
+(function () {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const T = Story.THEMES;
+
+  const GENEROS = ['Romance', 'Fantasia', 'Ficção científica', 'Suspense', 'Terror', 'Clássico', 'Drama', 'Não ficção', 'Biografia', 'Poesia', 'HQ', 'Young adult', 'Autoajuda'];
+  const SELOS = ['Favorito', 'Recomendo', 'Releria', 'Me fez chorar', 'Não consegui largar', 'Plot twist', 'Final perfeito', 'Superestimado'];
+
+  const st = {
+    livro: { titulo: '', autor: '', capaUrl: '', capaImg: null },
+    nota: 0, resenha: '', genero: '', selos: [],
+    user: localStorage.getItem('marginalia.user') || '',
+    tema: localStorage.getItem('marginalia.tema') || 'cereja',
+  };
+
+  /* ---------- tema do app ---------- */
+  function aplicarTema() {
+    const t = T[st.tema] || T.cereja;
+    const r = document.documentElement.style;
+    r.setProperty('--bg', t.bg); r.setProperty('--fg', t.fg);
+    r.setProperty('--line', t.line); r.setProperty('--accent', t.accent);
+    document.body.classList.toggle('escuro', st.tema === 'noite');
+    document.querySelector('meta[name=theme-color]').content = t.bg;
+  }
+
+  /* ---------- navegação ---------- */
+  let telaAtual = 1;
+  function ir(n) {
+    telaAtual = n;
+    [1, 2, 3].forEach(i => { $('#tela' + i).hidden = i !== n; });
+    document.querySelectorAll('.steps li').forEach(li => li.classList.toggle('on', +li.dataset.step === n));
+    window.scrollTo(0, 0);
+    if (n === 1) setTimeout(() => $('#q').focus(), 50);
+    if (n === 2) preencherAvaliar();
+    if (n === 3) desenhar();
+    if (history.state?.tela !== n) history.pushState({ tela: n }, '');
+  }
+  window.addEventListener('popstate', e => {
+    const n = e.state?.tela || 1;
+    if (n !== telaAtual) { telaAtual = n; [1, 2, 3].forEach(i => { $('#tela' + i).hidden = i !== n; });
+      document.querySelectorAll('.steps li').forEach(li => li.classList.toggle('on', +li.dataset.step === n));
+      if (n === 2) preencherAvaliar(); if (n === 3) desenhar(); }
+  });
+  document.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', () => ir(+b.dataset.ir)));
+
+  /* ---------- busca ---------- */
+  let jsonpN = 0;
+  function jsonp(url, ms = 9000) {
+    return new Promise((ok, erro) => {
+      const cb = '__mg' + (++jsonpN) + Date.now();
+      const s = document.createElement('script');
+      const fim = () => { delete window[cb]; s.remove(); clearTimeout(tm); };
+      const tm = setTimeout(() => { fim(); erro(new Error('tempo')); }, ms);
+      window[cb] = d => { fim(); ok(d); };
+      s.onerror = () => { fim(); erro(new Error('rede')); };
+      s.src = url + (url.includes('?') ? '&' : '?') + 'callback=' + cb;
+      document.head.appendChild(s);
+    });
+  }
+
+  async function buscaItunes(q) {
+    const d = await jsonp(`https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=ebook&entity=ebook&country=br&limit=24`);
+    return (d.results || []).filter(r => r.artworkUrl100).map(r => ({
+      titulo: r.trackName, autor: r.artistName || '',
+      thumb: r.artworkUrl100.replace(/\/\d+x\d+bb\./, '/300x450bb.'),
+      capa: r.artworkUrl100.replace(/\/\d+x\d+bb\./, '/1000x1500bb.'),
+    }));
+  }
+
+  async function buscaOpenLibrary(q) {
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 10000);
+    try {
+      const r = await fetch(`https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=24&fields=title,author_name,cover_i`, { signal: ctl.signal });
+      const d = await r.json();
+      return (d.docs || []).filter(x => x.cover_i).map(x => ({
+        titulo: x.title, autor: (x.author_name || [])[0] || '',
+        thumb: `https://covers.openlibrary.org/b/id/${x.cover_i}-M.jpg`,
+        capa: `https://covers.openlibrary.org/b/id/${x.cover_i}-L.jpg`,
+      }));
+    } finally { clearTimeout(tm); }
+  }
+
+  const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+  let buscaId = 0;
+  async function buscar(q) {
+    q = q.trim();
+    const id = ++buscaId;
+    const grade = $('#resultados');
+    if (q.length < 2) { grade.innerHTML = ''; $('#status').textContent = ''; return; }
+    $('#status').textContent = 'Buscando…';
+    const vistos = new Set(); const lista = [];
+    const juntar = arr => {
+      if (id !== buscaId) return;
+      arr.forEach(l => { const k = norm(l.titulo) + '|' + norm(l.autor); if (!vistos.has(k)) { vistos.add(k); lista.push(l); } });
+      mostrar(lista);
+    };
+    const res = await Promise.allSettled([buscaItunes(q).then(juntar), buscaOpenLibrary(q).then(juntar)]);
+    if (id !== buscaId) return;
+    if (!lista.length) {
+      $('#status').textContent = res.every(r => r.status === 'rejected')
+        ? 'Sem conexão com a busca. Tente de novo ou envie uma foto da capa.'
+        : 'Nada encontrado. Tente outro nome ou envie uma foto da capa.';
+    } else $('#status').textContent = 'Toque na capa certa';
+  }
+
+  function mostrar(lista) {
+    const grade = $('#resultados');
+    grade.innerHTML = '';
+    lista.slice(0, 30).forEach(l => {
+      const b = document.createElement('button');
+      b.className = 'livro'; b.type = 'button';
+      b.innerHTML = '<div class="c"><img loading="lazy" alt=""></div><div class="t"></div><div class="a"></div>';
+      const img = b.querySelector('img');
+      img.src = l.thumb; img.alt = 'Capa de ' + l.titulo;
+      img.onerror = () => b.remove();
+      b.querySelector('.t').textContent = l.titulo;
+      b.querySelector('.a').textContent = l.autor;
+      b.addEventListener('click', () => escolher(l));
+      grade.appendChild(b);
+    });
+  }
+
+  let debounce;
+  $('#q').addEventListener('input', e => { clearTimeout(debounce); debounce = setTimeout(() => buscar(e.target.value), 450); });
+  $('#formBusca').addEventListener('submit', e => { e.preventDefault(); clearTimeout(debounce); $('#q').blur(); buscar($('#q').value); });
+
+  /* ---------- capas com CORS ---------- */
+  function carregar(src, cors) {
+    return new Promise((ok, erro) => {
+      const i = new Image();
+      if (cors) i.crossOrigin = 'anonymous';
+      i.decoding = 'async';
+      i.onload = () => ok(i); i.onerror = () => erro(new Error('img'));
+      i.src = src;
+    });
+  }
+  function exportavel(img) {
+    try { const c = document.createElement('canvas'); c.width = c.height = 2; const x = c.getContext('2d'); x.drawImage(img, 0, 0, 2, 2); x.getImageData(0, 0, 1, 1); return true; }
+    catch { return false; }
+  }
+  async function capaExportavel(url) {
+    const tentativas = [url, 'https://wsrv.nl/?url=' + encodeURIComponent(url) + '&output=jpg&q=92'];
+    for (const u of tentativas) {
+      try { const i = await carregar(u, true); if (exportavel(i) && i.naturalWidth > 20) return i; } catch { /* próxima */ }
+    }
+    return null;
+  }
+
+  async function escolher(l) {
+    st.livro = { titulo: l.titulo, autor: l.autor, capaUrl: l.thumb, capaImg: null };
+    novaAvaliacao();
+    ir(2);
+    $('#status').textContent = '';
+    let img = await capaExportavel(l.capa);
+    if (!img && l.thumb !== l.capa) img = await capaExportavel(l.thumb);
+    if (st.livro.capaUrl !== l.thumb) return; // trocou de livro no meio
+    if (img) { st.livro.capaImg = img; st.livro.capaUrl = img.src; }
+    else st.livro.capaUrl = '';
+    mostrarCapa();
+    if (telaAtual === 3) desenhar();
+  }
+
+  function usarFoto(file) {
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    carregar(url, false).then(img => {
+      st.livro.capaImg = img; st.livro.capaUrl = url;
+      if (telaAtual !== 2) { st.livro.titulo = $('#q').value.trim(); st.livro.autor = ''; novaAvaliacao(); ir(2); }
+      else mostrarCapa();
+      if (!st.livro.titulo) setTimeout(() => $('#titulo').focus(), 100);
+    });
+  }
+  $('#foto').addEventListener('change', e => { usarFoto(e.target.files[0]); e.target.value = ''; });
+  $('#foto2').addEventListener('change', e => { usarFoto(e.target.files[0]); e.target.value = ''; });
+  $('#btnTrocarCapa').addEventListener('click', () => $('#foto2').click());
+
+  /* ---------- avaliar ---------- */
+  function novaAvaliacao() { st.nota = 0; st.resenha = ''; st.genero = ''; st.selos = []; }
+
+  function mostrarCapa() {
+    const img = $('#capaAval');
+    if (st.livro.capaUrl) { img.src = st.livro.capaUrl; img.hidden = false; $('#semCapa').hidden = true; }
+    else { img.removeAttribute('src'); img.hidden = true; $('#semCapa').hidden = false; }
+  }
+
+  function autoAltura(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+
+  function preencherAvaliar() {
+    mostrarCapa();
+    $('#titulo').value = st.livro.titulo; autoAltura($('#titulo'));
+    $('#autor').value = st.livro.autor;
+    $('#resenha').value = st.resenha; contar();
+    $('#user').value = st.user;
+    pintarEstrelas(); pintarChips();
+  }
+  $('#titulo').addEventListener('input', e => { st.livro.titulo = e.target.value.replace(/\n/g, ' '); autoAltura(e.target); });
+  $('#autor').addEventListener('input', e => { st.livro.autor = e.target.value; });
+  function contar() { $('#contador').textContent = $('#resenha').value.length + '/180'; }
+  $('#resenha').addEventListener('input', e => { st.resenha = e.target.value.slice(0, 180); contar(); });
+  $('#user').addEventListener('input', e => {
+    st.user = e.target.value.replace(/^@+/, '').replace(/\s/g, '');
+    if (e.target.value !== st.user) e.target.value = st.user;
+    localStorage.setItem('marginalia.user', st.user);
+  });
+
+  // estrelas com meia estrela
+  const STAR = 'M12 2.6l2.75 5.95 6.5.72-4.85 4.4 1.35 6.4L12 16.8l-5.75 3.27 1.35-6.4-4.85-4.4 6.5-.72z';
+  const est = $('#estrelas');
+  est.innerHTML = [0, 1, 2, 3, 4].map(i => `<svg viewBox="0 0 24 24"><defs><clipPath id="m${i}"><rect x="0" y="0" width="12" height="24"/></clipPath></defs>
+    <path d="${STAR}" fill="var(--line)" stroke="var(--line)" stroke-width="1.4" stroke-linejoin="round"/>
+    <path class="f" d="${STAR}" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.4" stroke-linejoin="round"/></svg>`).join('');
+  function pintarEstrelas() {
+    est.querySelectorAll('svg').forEach((svg, i) => {
+      const f = st.nota - i, p = svg.querySelector('.f');
+      p.style.display = f > 0 ? '' : 'none';
+      p.setAttribute('clip-path', f > 0 && f < 1 ? `url(#m${i})` : '');
+    });
+    est.setAttribute('aria-valuenow', st.nota);
+    const n = $('#nota');
+    n.textContent = st.nota ? Story.formatRating(st.nota) : 'toque nas estrelas';
+    n.classList.toggle('vazia', !st.nota);
+  }
+  function notaPorX(x) {
+    const svgs = est.querySelectorAll('svg');
+    for (let i = 0; i < 5; i++) {
+      const r = svgs[i].getBoundingClientRect();
+      if (x < r.right + 4 || i === 4) return x < r.left + r.width / 2 ? i + 0.5 : i + 1;
+    }
+  }
+  let arrastando = false;
+  est.addEventListener('pointerdown', e => { arrastando = true; est.setPointerCapture(e.pointerId); st.nota = notaPorX(e.clientX); pintarEstrelas(); });
+  est.addEventListener('pointermove', e => { if (arrastando) { st.nota = notaPorX(e.clientX); pintarEstrelas(); } });
+  est.addEventListener('pointerup', () => { arrastando = false; });
+  est.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') st.nota = Math.min(5, st.nota + 0.5);
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') st.nota = Math.max(0.5, st.nota - 0.5);
+    else return;
+    e.preventDefault(); pintarEstrelas();
+  });
+
+  function pintarChips() {
+    const g = $('#generos'), s = $('#selos');
+    g.innerHTML = ''; s.innerHTML = '';
+    GENEROS.forEach(nome => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (st.genero === nome ? ' on' : ''); b.textContent = nome;
+      b.setAttribute('aria-pressed', st.genero === nome);
+      b.onclick = () => { st.genero = st.genero === nome ? '' : nome; pintarChips(); };
+      g.appendChild(b);
+    });
+    SELOS.forEach(nome => {
+      const on = st.selos.includes(nome);
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (on ? ' on' : ''); b.textContent = nome;
+      b.setAttribute('aria-pressed', on);
+      b.disabled = !on && st.selos.length >= 3;
+      b.onclick = () => { st.selos = on ? st.selos.filter(x => x !== nome) : [...st.selos, nome].slice(0, 3); pintarChips(); };
+      s.appendChild(b);
+    });
+  }
+
+  $('#btnGerar').addEventListener('click', () => {
+    if (!st.livro.titulo.trim()) { $('#titulo').focus(); return; }
+    if (!st.nota) { $('#nota').textContent = 'dê uma nota primeiro'; est.focus(); return; }
+    ir(3);
+  });
+
+  /* ---------- story ---------- */
+  function dados() {
+    return { cover: st.livro.capaImg, title: st.livro.titulo.trim(), author: st.livro.autor.trim(), rating: st.nota,
+      review: st.resenha.trim(), genre: st.genero, badges: st.selos, user: st.user };
+  }
+  async function desenhar() {
+    try { await Promise.all(['400', '600', '700'].map(w => document.fonts.load(`${w} 40px Inter`))); } catch { }
+    Story.render($('#canvas'), dados(), st.tema);
+  }
+
+  const temas = $('#temas');
+  Object.entries(T).forEach(([k, t]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'tema'; b.dataset.k = k;
+    b.innerHTML = `<span class="sw" style="background:${t.bg}"><i style="background:${t.accent}"></i></span>${t.nome}`;
+    b.onclick = () => { st.tema = k; localStorage.setItem('marginalia.tema', k); aplicarTema(); marcarTema(); desenhar(); };
+    temas.appendChild(b);
+  });
+  function marcarTema() { temas.querySelectorAll('.tema').forEach(b => b.classList.toggle('on', b.dataset.k === st.tema)); }
+
+  function nomeArquivo() {
+    return 'marginalia-' + (norm(st.livro.titulo).slice(0, 40) || 'story') + '.png';
+  }
+  $('#btnCompartilhar').addEventListener('click', async () => {
+    const btn = $('#btnCompartilhar');
+    btn.disabled = true;
+    try {
+      await desenhar();
+      const blob = await new Promise(ok => $('#canvas').toBlob(ok, 'image/png'));
+      const file = new File([blob], nomeArquivo(), { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: st.livro.titulo }); }
+        catch (e) { if (e.name !== 'AbortError') baixar(blob); }
+      } else baixar(blob);
+    } catch (e) {
+      alertaErro();
+    } finally { btn.disabled = false; }
+  });
+  function baixar(blob) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = nomeArquivo();
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  function alertaErro() {
+    const p = $('#dicaIos'); p.hidden = false;
+    p.textContent = 'Não foi possível exportar esta capa. Troque a capa por uma foto em “Editar”.';
+  }
+  $('#btnNovo').addEventListener('click', () => {
+    st.livro = { titulo: '', autor: '', capaUrl: '', capaImg: null }; novaAvaliacao();
+    $('#q').value = ''; $('#resultados').innerHTML = ''; $('#status').textContent = '';
+    ir(1);
+  });
+
+  /* ---------- instalar (PWA) ---------- */
+  let pedidoInstalar = null;
+  window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; $('#btnInstalar').hidden = false; });
+  $('#btnInstalar').addEventListener('click', async () => {
+    if (!pedidoInstalar) return;
+    pedidoInstalar.prompt(); await pedidoInstalar.userChoice; pedidoInstalar = null; $('#btnInstalar').hidden = true;
+  });
+  window.addEventListener('appinstalled', () => { $('#btnInstalar').hidden = true; });
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const instalado = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  if (ios && !instalado) $('#dicaIos').hidden = false;
+  if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+
+  /* ---------- início ---------- */
+  aplicarTema(); marcarTema();
+  history.replaceState({ tela: 1 }, '');
+  ir(1);
+})();

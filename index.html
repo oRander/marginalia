@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Marginália</title>
+<meta name="description" content="Avalie livros e gere stories para o Instagram.">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Marginália">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">Marginália</div>
+  <ol class="steps" aria-label="Etapas">
+    <li data-step="1">Buscar</li>
+    <li data-step="2">Avaliar</li>
+    <li data-step="3">Story</li>
+  </ol>
+  <button id="btnInstalar" class="ghost small" hidden>Instalar app</button>
+</header>
+
+<main>
+  <!-- 1. BUSCAR -->
+  <section id="tela1" class="tela">
+    <h1 class="big">Qual livro<br>você leu?</h1>
+    <form id="formBusca" class="busca" autocomplete="off">
+      <input id="q" type="search" placeholder="Digite o nome do livro" enterkeyhint="search" aria-label="Nome do livro">
+    </form>
+    <p id="status" class="muted" aria-live="polite"></p>
+    <div id="resultados" class="grade"></div>
+    <div class="rodape-tela">
+      <span class="linha"></span>
+      <label class="link">Não achou? Envie uma foto da capa
+        <input id="foto" type="file" accept="image/*" hidden>
+      </label>
+    </div>
+  </section>
+
+  <!-- 2. AVALIAR -->
+  <section id="tela2" class="tela" hidden>
+    <button class="capa-edit" id="btnTrocarCapa" title="Trocar capa">
+      <img id="capaAval" alt="">
+      <span class="sem-capa" id="semCapa">enviar capa</span>
+    </button>
+    <input id="foto2" type="file" accept="image/*" hidden>
+    <textarea id="titulo" class="titulo" rows="1" placeholder="Título" aria-label="Título"></textarea>
+    <input id="autor" class="autor" placeholder="Autor" aria-label="Autor">
+
+    <div id="estrelas" class="estrelas" role="slider" tabindex="0" aria-label="Nota" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"></div>
+    <div id="nota" class="nota">toque nas estrelas</div>
+
+    <div class="campo">
+      <textarea id="resenha" maxlength="180" rows="3" placeholder="Escreva sua resenha…"></textarea>
+      <span id="contador" class="contador">0/180</span>
+    </div>
+
+    <h2 class="rotulo">Gênero</h2>
+    <div id="generos" class="chips"></div>
+
+    <h2 class="rotulo">Selos <span class="muted">(até 3)</span></h2>
+    <div id="selos" class="chips"></div>
+
+    <div class="arroba">
+      <span>@</span><input id="user" placeholder="seuusuario" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Seu @ do Instagram">
+    </div>
+
+    <div class="acoes">
+      <button class="ghost" data-ir="1">Voltar</button>
+      <button id="btnGerar" class="primario">Gerar story</button>
+    </div>
+  </section>
+
+  <!-- 3. STORY -->
+  <section id="tela3" class="tela tela-story" hidden>
+    <div class="preview"><canvas id="canvas" width="1080" height="1920"></canvas></div>
+    <div class="lado">
+      <h2 class="rotulo">Tema</h2>
+      <div id="temas" class="temas"></div>
+      <button id="btnCompartilhar" class="primario largo">Compartilhar</button>
+      <div class="acoes">
+        <button class="ghost" data-ir="2">Editar</button>
+        <button class="ghost" id="btnNovo">Novo livro</button>
+      </div>
+      <p id="dicaIos" class="muted dica" hidden>No iPhone: toque em Compartilhar do Safari e depois em “Adicionar à Tela de Início” para instalar o app.</p>
+    </div>
+  </section>
+</main>
+
+<script src="story.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
