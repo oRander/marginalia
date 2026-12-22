@@ -189,16 +189,20 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
 
+    // com o contador de lidos, o rodapé sobe para caber a segunda linha
+    const lift = d.readCount > 0 ? 54 : 0;
+    const limit = CONTENT_LIMIT - lift;
+
     // texto longo: reduz fonte e capa aos poucos
     let p;
     for (let s = 1; s >= 0.6; s -= 0.025) {
       p = plan(ctx, d, s);
-      if (p.bottom <= CONTENT_LIMIT) break;
+      if (p.bottom <= limit) break;
     }
-    if (p.bottom > CONTENT_LIMIT && p.review) {
+    if (p.bottom > limit && p.review) {
       for (let m = p.review.lines.length - 1; m >= 1; m--) {
         p = plan(ctx, d, p.s, m);
-        if (p.bottom <= CONTENT_LIMIT) break;
+        if (p.bottom <= limit) break;
       }
     }
 
@@ -261,11 +265,16 @@
 
     // rodapé
     ctx.fillStyle = t.line;
-    ctx.fillRect(W / 2 - 160, FOOT_LINE_Y, 320, 2);
+    ctx.fillRect(W / 2 - 160, FOOT_LINE_Y - lift, 320, 2);
     ctx.fillStyle = t.fg;
     ctx.font = font(700, FOOT_TEXT);
     const user = (d.user || '').replace(/^@+/, '').trim();
-    ctx.fillText((user ? '@' + user + ' · ' : '') + 'Marginália', W / 2, FOOT_BASE);
+    ctx.fillText((user ? '@' + user + ' · ' : '') + 'Marginália', W / 2, FOOT_BASE - lift);
+    if (lift) {
+      ctx.fillStyle = alpha(t.fg, 0.7);
+      ctx.font = font(400, 34);
+      ctx.fillText(d.readCount + (d.readCount === 1 ? ' livro lido em ' : ' livros lidos em ') + d.readYear, W / 2, FOOT_BASE);
+    }
   }
 
   window.Story = { THEMES, render, W, H, formatRating };

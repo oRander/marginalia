@@ -12,6 +12,7 @@
     nota: 0, resenha: '', genero: '', selos: [],
     user: localStorage.getItem('marginalia.user') || '',
     tema: localStorage.getItem('marginalia.tema') || 'cereja',
+    mostrarLidos: localStorage.getItem('marginalia.mostrarLidos') !== '0',
   };
 
   /* ---------- tema do app ---------- */
@@ -291,9 +292,17 @@
   /* ---------- story ---------- */
   function dados() {
     return { cover: st.livro.capaImg, title: st.livro.titulo.trim(), author: st.livro.autor.trim(), rating: st.nota,
-      review: st.resenha.trim(), genre: st.genero, badges: st.selos, user: st.user };
+      review: st.resenha.trim(), genre: st.genero, badges: st.selos, user: st.user,
+      readCount: st.mostrarLidos ? lerLidos() : 0, readYear: anoAtual() };
   }
+  $('#mostrarLidos').addEventListener('change', e => {
+    st.mostrarLidos = e.target.checked;
+    localStorage.setItem('marginalia.mostrarLidos', st.mostrarLidos ? '1' : '0');
+    desenhar();
+  });
   async function desenhar() {
+    $('#opLidos').hidden = !lerLidos();
+    $('#mostrarLidos').checked = st.mostrarLidos;
     try { await Promise.all(['400', '600', '700'].map(w => document.fonts.load(`${w} 40px Inter`))); } catch { }
     Story.render($('#canvas'), dados(), st.tema);
   }
