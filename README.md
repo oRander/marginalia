@@ -2,7 +2,7 @@
 
 Avalie os livros que você leu e gere uma imagem pronta para postar no story do Instagram.
 
-### 👉 [Abrir o Marginália](https://orander.github.io/marginalia/)
+###  [Abrir o Marginália](https://orander.github.io/marginalia/)
 
 Funciona direto no navegador, no celular ou no computador, sem cadastro.
 
