@@ -116,7 +116,7 @@
   }
 
   function formatRating(v) {
-    return (Math.round(v * 10) / 10).toLocaleString('pt-BR', { minimumFractionDigits: v % 1 ? 1 : 0, maximumFractionDigits: 1 });
+    return (Math.round(v * 10) / 10).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
   }
 
   /* mede tudo para uma escala s; devolve o plano de desenho */
@@ -279,5 +279,51 @@
     }
   }
 
-  window.Story = { THEMES, render, W, H, formatRating };
+  /* retrospectiva do ano: d = { year, total, avg, genre, caption, covers, user } */
+  function renderRetro(canvas, d, themeKey) {
+    const t = THEMES[themeKey] || THEMES.cereja;
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = t.bg;
+    ctx.fillRect(0, 0, W, H);
+    const texto = (s, x, y, peso, tam, cor, maxW) => {
+      ctx.font = font(peso, tam);
+      while (maxW && tam > 20 && ctx.measureText(s).width > maxW) { tam -= 2; ctx.font = font(peso, tam); }
+      ctx.fillStyle = cor;
+      ctx.fillText(s, x, y);
+    };
+    const suave = alpha(t.fg, 0.7);
+
+    ctx.letterSpacing = '-1.5px';
+    texto('Meu ' + d.year + ' em livros', W / 2, 290, 700, 76, t.fg, MAXW);
+    ctx.letterSpacing = '-12px';
+    texto(String(d.total), W / 2 - 6, 610, 700, 340, t.accent, MAXW);
+    ctx.letterSpacing = '0px';
+    texto(d.total === 1 ? 'livro lido' : 'livros lidos', W / 2, 690, 600, 48, t.fg);
+
+    const n = d.covers.length, cw = 270, ch = 405, gap = 35, cy = 850;
+    if (n) {
+      texto(d.caption, W / 2, 806, 400, 36, suave);
+      const x0 = W / 2 - (n * cw + (n - 1) * gap) / 2;
+      d.covers.forEach((c, i) => drawCover(ctx, c, x0 + i * (cw + gap), cy, cw, ch, t, 0.7));
+    }
+
+    const dados = [];
+    if (d.avg) dados.push(['Nota média', formatRating(d.avg)]);
+    if (d.genre) dados.push(['Gênero mais lido', d.genre]);
+    dados.forEach(([rot, val], i) => {
+      const x = dados.length === 1 ? W / 2 : W / 2 + (i ? 1 : -1) * 225;
+      texto(rot, x, 1400, 400, 36, suave);
+      texto(val, x, 1474, 700, 60, t.fg, dados.length === 1 ? MAXW : 420);
+    });
+
+    ctx.fillStyle = t.line;
+    ctx.fillRect(W / 2 - 160, FOOT_LINE_Y, 320, 2);
+    const user = (d.user || '').replace(/^@+/, '').trim();
+    texto((user ? '@' + user + ' · ' : '') + 'Marginália', W / 2, FOOT_BASE, 700, FOOT_TEXT, t.fg);
+  }
+
+  window.Story = { THEMES, render, renderRetro, W, H, formatRating };
 })();

@@ -25,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <header class="top">
@@ -110,7 +110,10 @@
         <input id="numLeitura" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" aria-label="Número desta leitura no ano">
       </div>
       <button id="btnCompartilhar" class="primario largo">Compartilhar</button>
-      <div class="acoes">
+      <div class="acoes" id="acoesRetro" hidden>
+        <button class="ghost" data-ir="4">Voltar</button>
+      </div>
+      <div class="acoes" id="acoesLivro">
         <button class="ghost" data-ir="2">Editar</button>
         <button class="ghost" id="btnNovo">Novo livro</button>
       </div>
@@ -130,8 +133,8 @@
   </section>
 </main>
 
-<script src="story.js?v=8"></script>
-<script src="leituras.js?v=8"></script>
-<script src="app.js?v=8"></script>
+<script src="story.js?v=9"></script>
+<script src="leituras.js?v=9"></script>
+<script src="app.js?v=9"></script>
 </body>
 </html>
