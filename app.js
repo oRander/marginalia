@@ -11,6 +11,7 @@
     livro: { titulo: '', autor: '', capaUrl: '', capaImg: null },
     nota: 0, resenha: '', genero: '', selos: [],
     id: '', criado: 0, ano: 0, num: 0, daLista: false, // leitura salva
+    fundo: 'liso', fotos: [], transp: 50, // fundo do story; as fotos não são salvas
     retro: 0, // ano da retrospectiva aberta na tela do story
     user: localStorage.getItem('marginalia.user') || '',
     tema: localStorage.getItem('marginalia.tema') || 'cereja',
@@ -205,6 +206,7 @@
   function novaAvaliacao() {
     st.nota = 0; st.resenha = ''; st.genero = ''; st.selos = [];
     st.id = ''; st.criado = 0; st.ano = 0; st.num = 0; st.daLista = false;
+    st.fundo = 'liso'; st.fotos = [];
   }
 
   function mostrarCapa() {
@@ -380,6 +382,7 @@
     let img = null;
     if (l.capa) try { img = await carregar(l.capa); } catch { /* segue sem capa */ }
     st.livro = { titulo: l.titulo, autor: l.autor, capaUrl: img ? l.capa : '', capaImg: img };
+    novaAvaliacao();
     Object.assign(st, { id: l.id, criado: l.criado, ano: l.ano, num: l.num, daLista: true,
       nota: l.nota, resenha: l.resenha, genero: l.genero, selos: [...l.selos] });
     ir(2);
@@ -464,6 +467,114 @@
     localStorage.setItem('marginalia.mostrarLidos', st.mostrarLidos ? '1' : '0');
     desenhar();
   });
+  /* fundo com fotos */
+  const comFotos = () => st.fundo === 'fotos' && !st.retro;
+  let areas = null, trocar = -1; // trocar: qual foto será substituída (-1 = adicionar)
+
+  async function lerFoto(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const img = await carregar(url);
+      const k = Math.min(1, 1920 / Math.max(img.naturalWidth, img.naturalHeight)); // foto de celular é enorme
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      const m = document.createElement('canvas'); m.width = m.height = 160;
+      const q = Math.min(c.width, c.height);
+      m.getContext('2d').drawImage(c, (c.width - q) / 2, (c.height - q) / 2, q, q, 0, 0, 160, 160);
+      return { img: c, mini: m.toDataURL('image/jpeg', 0.8), fx: 0.5, fy: 0.5 };
+    } finally { URL.revokeObjectURL(url); }
+  }
+  function pedirFoto(i) {
+    trocar = i < st.fotos.length ? i : -1;
+    $('#fotosFundo').multiple = trocar < 0;
+    $('#fotosFundo').click();
+  }
+  $('#fotosFundo').addEventListener('change', async e => {
+    const arqs = [...e.target.files], qual = trocar, lista = st.fotos; e.target.value = '';
+    let falhou = false;
+    for (const a of arqs.slice(0, qual < 0 ? 4 - lista.length : 1)) {
+      try {
+        const f = await lerFoto(a);
+        if (qual >= 0) lista[qual] = f; else if (lista.length < 4) lista.push(f);
+      } catch { falhou = true; }
+    }
+    await desenhar();
+    if (falhou) $('#dicaFotos').textContent = 'Não deu para abrir uma das fotos. Tente outra, em JPG ou PNG.';
+  });
+  document.querySelectorAll('[data-fundo]').forEach(b => b.addEventListener('click', () => { st.fundo = b.dataset.fundo; desenhar(); }));
+  $('#transp').addEventListener('input', e => { st.transp = +e.target.value; pintarStory(); });
+
+  function pintarFundo() {
+    const fotos = comFotos(), n = st.fotos.length;
+    $('#opFundo').hidden = !!st.retro;
+    document.querySelectorAll('[data-fundo]').forEach(b => {
+      const on = b.dataset.fundo === st.fundo;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    });
+    $('#painelFotos').hidden = !fotos;
+    $('#transp').value = st.transp;
+    $('.preview').classList.toggle('arrastavel', fotos && n > 0);
+    $('#btnCompartilhar').disabled = fotos && !n;
+    $('#dicaFotos').textContent = n ? 'Arraste a foto na imagem para ajustar.' : 'Escolha de 1 a 4 fotos.';
+    const lista = $('#fotosLista');
+    lista.innerHTML = '';
+    for (let i = 0; i < 4; i++) {
+      const f = st.fotos[i], d = document.createElement('div'), b = document.createElement('button');
+      d.className = 'foto' + (f ? ' cheia' : ''); b.type = 'button';
+      b.setAttribute('aria-label', f ? 'Trocar foto ' + (i + 1) : 'Adicionar foto');
+      if (f) b.style.backgroundImage = `url(${f.mini})`; else b.textContent = '+';
+      b.onclick = () => pedirFoto(i);
+      d.append(b);
+      if (f) {
+        const x = document.createElement('button'); x.type = 'button'; x.className = 'tirar'; x.textContent = '×';
+        x.setAttribute('aria-label', 'Tirar foto ' + (i + 1));
+        x.onclick = () => { st.fotos.splice(i, 1); desenhar(); };
+        d.append(x);
+      }
+      lista.append(d);
+    }
+  }
+  function pintarStory() {
+    // transparência de 0 a 100 vira cartão de 100% a 70% opaco: abaixo disso o texto some
+    const fundo = comFotos() ? { photos: st.fotos, opacity: 1 - st.transp / 100 * 0.3 } : null;
+    areas = Story.render($('#canvas'), dados(), st.tema, fundo) || null;
+    const s = $('#sobreCartao');
+    s.hidden = !areas;
+    if (areas) {
+      const c = areas.card, pc = (v, t) => v / t * 100 + '%';
+      Object.assign(s.style, { left: pc(c.x, Story.W), top: pc(c.y, Story.H), width: pc(c.w, Story.W), height: pc(c.h, Story.H) });
+    }
+  }
+
+  // arrastar move a foto dentro do quadro; um toque simples troca a foto
+  let arrasto = null, moveu = false, quadro = 0;
+  const pontoCanvas = e => { const r = $('#canvas').getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * Story.W, y: (e.clientY - r.top) / r.height * Story.H }; };
+  const fotoEm = p => (areas ? areas.cells.findIndex(c => p.x >= c.x && p.x <= c.x + c.w && p.y >= c.y && p.y <= c.y + c.h) : -1);
+  $('#canvas').addEventListener('pointerdown', e => {
+    moveu = false; arrasto = null;
+    if (!comFotos()) return;
+    const p = pontoCanvas(e), i = fotoEm(p), f = st.fotos[i];
+    if (!f) return;
+    arrasto = { p, f, fx: f.fx, fy: f.fy, cx: e.clientX, cy: e.clientY, ...Story.photoFit(f.img, areas.cells[i]) };
+    $('#canvas').setPointerCapture(e.pointerId);
+  });
+  $('#canvas').addEventListener('pointermove', e => {
+    if (!arrasto) return;
+    if (!moveu && Math.hypot(e.clientX - arrasto.cx, e.clientY - arrasto.cy) < 8) return;
+    moveu = true;
+    const p = pontoCanvas(e), a = arrasto, lim = v => Math.max(0, Math.min(1, v));
+    if (a.sobraX > 1) a.f.fx = lim(a.fx - (p.x - a.p.x) / a.sobraX);
+    if (a.sobraY > 1) a.f.fy = lim(a.fy - (p.y - a.p.y) / a.sobraY);
+    if (!quadro) quadro = requestAnimationFrame(() => { quadro = 0; if (comFotos()) pintarStory(); });
+  });
+  ['pointerup', 'pointercancel'].forEach(t => $('#canvas').addEventListener(t, () => { arrasto = null; }));
+  $('#canvas').addEventListener('click', e => {
+    if (!comFotos() || moveu) return;
+    const i = fotoEm(pontoCanvas(e));
+    if (i >= 0) pedirFoto(i);
+  });
+
   // número errado (ex.: já tinha lido outros livros antes de usar o app)
   $('#numLeitura').addEventListener('focus', e => e.target.select());
   $('#numLeitura').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
@@ -483,10 +594,12 @@
     $('#numLeitura').value = st.num;
     $('#mostrarLidos').checked = st.mostrarLidos;
     try { await Promise.all(['400', '600', '700'].map(w => document.fonts.load(`${w} 40px Inter`))); } catch { }
+    pintarFundo();
     if (retro) {
       const d = await dadosRetro(retro);
+      areas = null; $('#sobreCartao').hidden = true;
       if (st.retro === retro) Story.renderRetro($('#canvas'), d, st.tema);
-    } else if (!st.retro) Story.render($('#canvas'), dados(), st.tema);
+    } else if (!st.retro) pintarStory();
   }
 
   const temas = $('#temas');

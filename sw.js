@@ -1,5 +1,5 @@
-const CACHE = 'marginalia-v10';
-const SHELL = ['./', 'index.html', 'style.css?v=10', 'app.js?v=10', 'story.js?v=10', 'leituras.js?v=10', 'manifest.webmanifest',
+const CACHE = 'marginalia-v11';
+const SHELL = ['./', 'index.html', 'style.css?v=11', 'app.js?v=11', 'story.js?v=11', 'leituras.js?v=11', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {

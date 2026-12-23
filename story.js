@@ -120,17 +120,17 @@
   }
 
   /* mede tudo para uma escala s; devolve o plano de desenho */
-  function plan(ctx, d, s, reviewMax) {
+  function plan(ctx, d, s, reviewMax, maxW = MAXW, top = TOP, capaK = 1) {
     const p = { s, items: [] };
-    let y = TOP;
-    const cw = Math.round(440 * s), ch = Math.round(660 * s);
+    let y = top;
+    const cw = Math.round(440 * s * capaK), ch = Math.round(660 * s * capaK);
     p.cover = { x: (W - cw) / 2, y, w: cw, h: ch };
     y += ch + 64 * s;
 
     const tSize = 84 * s, tLH = tSize * 1.1;
     ctx.font = font(700, tSize);
     ctx.letterSpacing = `${-0.02 * tSize}px`;
-    const tLines = clampLines(ctx, wrap(ctx, d.title || 'Título do livro', MAXW), 3, MAXW);
+    const tLines = clampLines(ctx, wrap(ctx, d.title || 'Título do livro', maxW), 3, maxW);
     ctx.letterSpacing = '0px';
     p.title = { lines: tLines, size: tSize, lh: tLH, y };
     y += tLines.length * tLH;
@@ -138,7 +138,7 @@
     if (d.author) {
       const aSize = 44 * s, aLH = aSize * 1.3;
       ctx.font = font(400, aSize);
-      const aLines = clampLines(ctx, wrap(ctx, d.author, MAXW), 2, MAXW);
+      const aLines = clampLines(ctx, wrap(ctx, d.author, maxW), 2, maxW);
       y += 18 * s;
       p.author = { lines: aLines, size: aSize, lh: aLH, y };
       y += aLines.length * aLH;
@@ -155,8 +155,8 @@
     if (d.review) {
       const rvSize = 44 * s, rvLH = rvSize * 1.4;
       ctx.font = font(400, rvSize);
-      let rvLines = wrap(ctx, '“' + d.review.trim() + '”', MAXW);
-      if (reviewMax) rvLines = clampLines(ctx, rvLines, reviewMax, MAXW);
+      let rvLines = wrap(ctx, '“' + d.review.trim() + '”', maxW);
+      if (reviewMax) rvLines = clampLines(ctx, rvLines, reviewMax, maxW);
       y += 56 * s;
       p.review = { lines: rvLines, size: rvSize, lh: rvLH, y };
       y += rvLines.length * rvLH;
@@ -172,7 +172,7 @@
       const rows = []; let row = [], rw = 0;
       chips.forEach(c => {
         const add = row.length ? cGap + c.w : c.w;
-        if (row.length && rw + add > MAXW) { rows.push({ row, rw }); row = [c]; rw = c.w; }
+        if (row.length && rw + add > maxW) { rows.push({ row, rw }); row = [c]; rw = c.w; }
         else { row.push(c); rw += add; }
       });
       if (row.length) rows.push({ row, rw });
@@ -184,8 +184,9 @@
     return p;
   }
 
-  function render(canvas, d, themeKey) {
+  function render(canvas, d, themeKey, fundo) {
     const t = THEMES[themeKey] || THEMES.cereja;
+    if (fundo) return renderFotos(canvas, d, t, fundo);
     canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d');
     ctx.textAlign = 'center';
@@ -210,7 +211,24 @@
 
     ctx.fillStyle = t.bg;
     ctx.fillRect(0, 0, W, H);
+    drawContent(ctx, d, p, t);
 
+    // rodapé
+    ctx.fillStyle = t.line;
+    ctx.fillRect(W / 2 - 160, FOOT_LINE_Y - lift, 320, 2);
+    ctx.fillStyle = t.fg;
+    ctx.font = font(700, FOOT_TEXT);
+    const user = (d.user || '').replace(/^@+/, '').trim();
+    ctx.fillText((user ? '@' + user + ' · ' : '') + 'Marginália', W / 2, FOOT_BASE - lift);
+    if (lift) {
+      ctx.fillStyle = alpha(t.fg, 0.7);
+      ctx.font = font(400, 34);
+      ctx.fillText(d.readCount + 'ª leitura de ' + d.readYear, W / 2, FOOT_BASE);
+    }
+  }
+
+  /* capa, título, autor, nota, resenha e etiquetas, conforme o plano */
+  function drawContent(ctx, d, p, t) {
     const s = p.s;
     drawCover(ctx, d.cover, p.cover.x, p.cover.y, p.cover.w, p.cover.h, t, s);
 
@@ -264,18 +282,109 @@
       });
       ctx.textBaseline = 'alphabetic';
     }
+  }
 
-    // rodapé
-    ctx.fillStyle = t.line;
-    ctx.fillRect(W / 2 - 160, FOOT_LINE_Y - lift, 320, 2);
+  /* ---------- fundo com fotos ---------- */
+  // 1 foto ocupa tudo, 2 dividem ao meio, 3 = uma larga em cima, 4 = quadrantes
+  function photoCells(n) {
+    const g = 4, w = W / 2 - g, h = H / 2 - g, x2 = W / 2 + g, y2 = H / 2 + g;
+    if (n === 1) return [{ x: 0, y: 0, w: W, h: H }];
+    if (n === 2) return [{ x: 0, y: 0, w: W, h }, { x: 0, y: y2, w: W, h }];
+    if (n === 3) return [{ x: 0, y: 0, w: W, h }, { x: 0, y: y2, w, h }, { x: x2, y: y2, w, h }];
+    return [{ x: 0, y: 0, w, h }, { x: x2, y: 0, w, h }, { x: 0, y: y2, w, h }, { x: x2, y: y2, w, h }];
+  }
+
+  // sobra da foto em cada eixo depois de cobrir o quadro (o que dá para arrastar)
+  function photoFit(img, c) {
+    const k = Math.max(c.w / img.width, c.h / img.height);
+    return { k, sobraX: img.width * k - c.w, sobraY: img.height * k - c.h };
+  }
+
+  // desfoque por redução (ctx.filter não existe em todo Safari)
+  function blurArea(ctx, x, y, w, h) {
+    const tela = (cw, ch) => { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(cw)); c.height = Math.max(1, Math.round(ch)); return c; };
+    const passo = (de, para, sx, sy, sw, sh) => { const c = para.getContext('2d'); c.imageSmoothingQuality = 'high'; c.drawImage(de, sx, sy, sw, sh, 0, 0, para.width, para.height); return para; };
+    let a = passo(ctx.canvas, tela(w / 4, h / 4), x, y, w, h);
+    [12, 36, 12].forEach(div => { a = passo(a, tela(w / div, h / div), 0, 0, a.width, a.height); });
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(a, x, y, w, h);
+  }
+
+  /* fundo = { photos: [{ img, fx, fy }], opacity }; devolve onde ficaram as fotos e o cartão */
+  function renderFotos(canvas, d, t, fundo) {
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = t.bg;
+    ctx.fillRect(0, 0, W, H);
+    ctx.textAlign = 'center';
+
+    const n = fundo.photos.length, cells = photoCells(n);
+    cells.forEach((c, i) => {
+      const f = fundo.photos[i];
+      if (!f) { // quadro vazio, só na prévia
+        ctx.fillStyle = t.line;
+        ctx.fillRect(c.x, c.y, c.w, c.h);
+        ctx.fillStyle = alpha(t.fg, 0.5);
+        ctx.font = font(400, 120);
+        ctx.textBaseline = 'middle';
+        ctx.fillText('+', c.x + c.w / 2, c.y ? H - 150 : 150);
+        return;
+      }
+      const { k, sobraX, sobraY } = photoFit(f.img, c);
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(f.img, sobraX * f.fx / k, sobraY * f.fy / k, c.w / k, c.h / k, c.x, c.y, c.w, c.h);
+    });
+    ctx.textBaseline = 'alphabetic';
+
+    // cartão: reduz o conteúdo até caber, deixando as fotos aparecerem em volta
+    const CW = 800, PAD = 64, MAX = 1340, maxW = CW - PAD * 2;
+    const foot = d.readCount > 0 ? 176 : 128, room = MAX - PAD * 2 - foot;
+    let p, capaK = 1;
+    busca: for (let s = 0.76; s >= 0.56; s -= 0.02) {
+      for (capaK of [1, 0.85, 0.7]) { // diminui a capa antes de diminuir o texto
+        p = plan(ctx, d, s, 0, maxW, 0, capaK);
+        if (p.bottom <= room) break busca;
+      }
+    }
+    if (p.bottom > room && p.review) {
+      for (let m = p.review.lines.length - 1; m >= 1; m--) {
+        p = plan(ctx, d, p.s, m, maxW, 0, capaK);
+        if (p.bottom <= room) break;
+      }
+    }
+    const ch = Math.round(p.bottom + foot + PAD * 2);
+    const card = { x: (W - CW) / 2, y: Math.round((H - ch) / 2), w: CW, h: ch };
+    const forma = () => { ctx.beginPath(); ctx.roundRect(card.x, card.y, card.w, card.h, 48); };
+    ctx.save();
+    forma(); ctx.clip();
+    blurArea(ctx, card.x, card.y, card.w, card.h);
+    ctx.fillStyle = alpha(t.bg, fundo.opacity);
+    ctx.fillRect(card.x, card.y, card.w, card.h);
+    ctx.restore();
+
+    ctx.save();
+    ctx.translate(0, card.y + PAD);
+    drawContent(ctx, d, p, t);
+    ctx.restore();
+
+    const base = card.y + card.h - PAD - (d.readCount > 0 ? 48 : 0);
+    ctx.fillStyle = alpha(t.fg, 0.25);
+    ctx.fillRect(W / 2 - 120, base - 78, 240, 2);
+    drawFooterText(ctx, d, t, base, 36, 32, 48);
+    return { cells, card };
+  }
+
+  function drawFooterText(ctx, d, t, base, size, small, gap) {
     ctx.fillStyle = t.fg;
-    ctx.font = font(700, FOOT_TEXT);
     const user = (d.user || '').replace(/^@+/, '').trim();
-    ctx.fillText((user ? '@' + user + ' · ' : '') + 'Marginália', W / 2, FOOT_BASE - lift);
-    if (lift) {
-      ctx.fillStyle = alpha(t.fg, 0.7);
-      ctx.font = font(400, 34);
-      ctx.fillText(d.readCount + 'ª leitura de ' + d.readYear, W / 2, FOOT_BASE);
+    const texto = (user ? '@' + user + ' · ' : '') + 'Marginália';
+    ctx.font = font(700, size);
+    while (size > 20 && ctx.measureText(texto).width > 672) ctx.font = font(700, size -= 2);
+    ctx.fillText(texto, W / 2, base);
+    if (d.readCount > 0) {
+      ctx.fillStyle = alpha(t.fg, 0.75);
+      ctx.font = font(400, small);
+      ctx.fillText(d.readCount + 'ª leitura de ' + d.readYear, W / 2, base + gap);
     }
   }
 
@@ -325,5 +434,5 @@
     texto((user ? '@' + user + ' · ' : '') + 'Marginália', W / 2, FOOT_BASE, 700, FOOT_TEXT, t.fg);
   }
 
-  window.Story = { THEMES, render, renderRetro, W, H, formatRating };
+  window.Story = { THEMES, render, renderRetro, photoFit, W, H, formatRating };
 })();

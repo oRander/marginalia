@@ -19,6 +19,7 @@ Funciona direto no navegador, no celular ou no computador, sem cadastro.
 - **Buscar o livro** pelo nome, com a capa, ou enviar uma foto da capa
 - **Avaliar** com nota de meia em meia estrela, resenha curta, gênero e até 3 selos
 - **Gerar o story** em 1080 × 1920, com quatro temas: Cereja, Azul-tinta, Sálvia e Noite
+- **Usar fotos no fundo do story**: de 1 a 4 fotos, com a avaliação em um cartão semitransparente por cima. As fotos não saem do aparelho
 - **Compartilhar** direto pelo celular ou baixar a imagem
 - **Guardar as avaliações** em "Minhas leituras", para rever, editar ou gerar o story de novo
 - **Contar os livros lidos no ano**: o contador soma sozinho e também aceita ajuste manual. Se quiser, o número aparece no story ("14ª leitura de 2026")
