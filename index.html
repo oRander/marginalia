@@ -25,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
 <header class="top">
@@ -127,14 +127,21 @@
     <h1 class="big menor">Minhas leituras</h1>
     <p id="semLeituras" class="muted" hidden>As avaliações aparecem aqui depois que você gera o story.</p>
     <div id="listaLeituras" class="anos"></div>
+    <div class="backup">
+      <h2 class="rotulo">Backup</h2>
+      <p class="muted">Suas leituras ficam só neste aparelho. Baixe um arquivo para não perder nada ou para levar a outro celular.</p>
+      <button type="button" id="btnBaixarBackup" class="link">Baixar backup</button>
+      <label class="link">Restaurar backup<input id="arquivoBackup" type="file" accept=".json,application/json" hidden></label>
+      <p id="statusBackup" class="muted" aria-live="polite"></p>
+    </div>
     <div class="acoes">
       <button class="ghost" data-ir="1">Voltar</button>
     </div>
   </section>
 </main>
 
-<script src="story.js?v=9"></script>
-<script src="leituras.js?v=9"></script>
-<script src="app.js?v=9"></script>
+<script src="story.js?v=10"></script>
+<script src="leituras.js?v=10"></script>
+<script src="app.js?v=10"></script>
 </body>
 </html>

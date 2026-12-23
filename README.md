@@ -7,9 +7,11 @@ Avalie os livros que você leu e gere uma imagem pronta para postar no story do 
 Funciona direto no navegador, no celular ou no computador, sem cadastro.
 
 <p>
-  <img src="docs/tela-inicial.png" alt="Tela inicial, com a busca e o contador de livros lidos no ano" height="480">
+  <img src="docs/tela-inicial.png" alt="Tela inicial, com a busca e o contador de livros lidos no ano" height="440">
   &nbsp;&nbsp;
-  <img src="docs/story.png" alt="Exemplo de story gerado, com capa, nota, resenha e selos" height="480">
+  <img src="docs/story.png" alt="Exemplo de story gerado, com capa, nota, resenha e selos" height="440">
+  &nbsp;&nbsp;
+  <img src="docs/retrospectiva.png" alt="Exemplo de retrospectiva do ano, com total de livros, favoritos, nota média e gênero mais lido" height="440">
 </p>
 
 ## O que dá para fazer
@@ -18,12 +20,15 @@ Funciona direto no navegador, no celular ou no computador, sem cadastro.
 - **Avaliar** com nota de meia em meia estrela, resenha curta, gênero e até 3 selos
 - **Gerar o story** em 1080 × 1920, com quatro temas: Cereja, Azul-tinta, Sálvia e Noite
 - **Compartilhar** direto pelo celular ou baixar a imagem
-- **Contar os livros lidos no ano** e, se quiser, mostrar o número no story ("14ª leitura de 2026")
+- **Guardar as avaliações** em "Minhas leituras", para rever, editar ou gerar o story de novo
+- **Contar os livros lidos no ano**: o contador soma sozinho e também aceita ajuste manual. Se quiser, o número aparece no story ("14ª leitura de 2026")
+- **Fazer a retrospectiva do ano**, com total de livros, nota média, gênero mais lido e favoritos
+- **Baixar e restaurar um backup** das leituras
 - **Instalar como aplicativo** na tela de início (PWA)
 
 ## Seus dados
 
-O app não tem banco de dados nem login. O seu @, o tema escolhido e o contador ficam salvos só no seu navegador. Por isso, eles não passam de um aparelho para outro e somem se você limpar os dados do navegador.
+O app não tem banco de dados nem login. As leituras, o seu @, o tema escolhido e o contador ficam salvos só no seu navegador, e somem se você limpar os dados dele. Para se proteger ou trocar de aparelho, use o backup em "Minhas leituras".
 
 ## Tecnologias
 
@@ -32,6 +37,7 @@ HTML, CSS e JavaScript puros, sem framework e sem etapa de build.
 - **Canvas** para desenhar a imagem do story
 - **iTunes Search API** e **Open Library** para buscar livros e capas
 - **wsrv.nl** como alternativa para carregar capas que o navegador bloqueia na exportação
+- **IndexedDB** para guardar as leituras no aparelho
 - **Service worker** e manifesto para instalar o app
 - **GitHub Pages** para a hospedagem
 
@@ -49,10 +55,11 @@ Depois, abra http://localhost:8000 no navegador.
 
 | Arquivo | Para que serve |
 | --- | --- |
-| `index.html` | Estrutura das três telas: buscar, avaliar e story |
+| `index.html` | Estrutura das telas: buscar, avaliar, story e minhas leituras |
 | `style.css` | Visual do app |
-| `app.js` | Busca, avaliação, contador e compartilhamento |
-| `story.js` | Temas e desenho da imagem do story |
+| `app.js` | Busca, avaliação, contador, retrospectiva, backup e compartilhamento |
+| `story.js` | Temas e desenho das imagens do story e da retrospectiva |
+| `leituras.js` | Armazenamento das leituras no aparelho |
 | `sw.js` | Cache e funcionamento como aplicativo |
 
 ## Autor

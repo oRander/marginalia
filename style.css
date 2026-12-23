@@ -133,6 +133,9 @@ button:disabled { opacity: .4; cursor: default; }
 .anos { width: 100%; }
 .ano-topo { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 26px 0 16px; padding-bottom: 8px; border-bottom: 2px solid var(--line); }
 .ano-topo h2 { margin: 0; font-size: 24px; letter-spacing: -.02em; }
+.backup { max-width: 420px; margin-top: 34px; font-size: 15px; line-height: 1.45; }
+.backup p { margin: 0 0 8px; }
+.backup label.link { display: inline-block; padding: 12px; }
 .retro { display: block; margin: 26px auto 0; }
 .livro .n { color: var(--accent); font-weight: 700; font-size: 14px; margin-top: 3px; }
 .livro .c .sem-capa { padding: 8px; }

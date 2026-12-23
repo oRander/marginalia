@@ -385,6 +385,56 @@
     ir(2);
   }
 
+  /* ---------- backup ---------- */
+  const avisoBackup = t => { $('#statusBackup').textContent = t; };
+  $('#btnBaixarBackup').addEventListener('click', async () => {
+    try {
+      const leituras = await Leituras.todas();
+      const lidos = {};
+      Object.keys(localStorage).forEach(k => { const m = /^marginalia\.lidos\.(\d{4})$/.exec(k); if (m) lidos[m[1]] = lerLidos(m[1]); });
+      const blob = new Blob([JSON.stringify({ app: 'marginalia', versao: 1, user: st.user, lidos, leituras })], { type: 'application/json' });
+      const d = new Date(), dois = n => String(n).padStart(2, '0');
+      baixar(blob, `marginalia-backup-${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}.json`);
+      avisoBackup('Backup gerado. Guarde o arquivo em um lugar seguro.');
+    } catch { avisoBackup('Não deu para gerar o backup.'); }
+  });
+
+  // aceita só o que o app entende, mesmo que o arquivo tenha sido alterado
+  function limparLeitura(l) {
+    const txt = (v, max) => (typeof v === 'string' ? v : '').slice(0, max);
+    const num = v => (Number.isFinite(v) ? v : 0);
+    if (!l || !txt(l.id, 40) || !txt(l.titulo, 300).trim()) return null;
+    const nota = Math.round(num(l.nota) * 2) / 2, ano = Math.round(num(l.ano));
+    if (nota < 0.5 || nota > 5 || ano < 1900 || ano > 9999) return null;
+    return {
+      id: txt(l.id, 40), criado: num(l.criado), atualizado: num(l.atualizado), ano,
+      num: Math.max(0, Math.min(999, Math.round(num(l.num)))),
+      titulo: txt(l.titulo, 300), autor: txt(l.autor, 300), nota, resenha: txt(l.resenha, 180),
+      genero: GENEROS.includes(l.genero) ? l.genero : '',
+      selos: SELOS.filter(s => Array.isArray(l.selos) && l.selos.includes(s)).slice(0, 3),
+      capa: /^data:image\/(jpeg|png|webp);base64,/.test(l.capa) ? l.capa : '',
+    };
+  }
+  $('#arquivoBackup').addEventListener('change', async e => {
+    const arq = e.target.files[0]; e.target.value = '';
+    if (!arq) return;
+    try {
+      const b = JSON.parse(await arq.text());
+      if (b?.app !== 'marginalia' || !Array.isArray(b.leituras)) throw new Error('formato');
+      const atuais = new Map((await Leituras.todas()).map(l => [l.id, l]));
+      // junta com o que já existe; se a leitura estiver nos dois, fica a mais recente
+      const entram = b.leituras.map(limparLeitura).filter(l => l && !(atuais.get(l.id)?.atualizado >= l.atualizado));
+      await Leituras.salvarVarias(entram);
+      const total = {};
+      (await Leituras.todas()).forEach(l => { total[l.ano] = (total[l.ano] || 0) + 1; });
+      Object.entries(b.lidos || {}).forEach(([ano, n]) => { if (/^\d{4}$/.test(ano) && Number.isInteger(n)) total[ano] = Math.max(total[ano] || 0, n); });
+      Object.entries(total).forEach(([ano, n]) => { if (n > lerLidos(ano)) salvarLidos(n, ano); });
+      if (!st.user && typeof b.user === 'string') { st.user = b.user.replace(/[@\s]/g, '').slice(0, 60); localStorage.setItem('marginalia.user', st.user); }
+      await listarLeituras();
+      avisoBackup(!entram.length ? 'Tudo desse backup já estava aqui.' : entram.length === 1 ? '1 leitura restaurada.' : entram.length + ' leituras restauradas.');
+    } catch { avisoBackup('Esse arquivo não parece ser um backup do Marginália.'); }
+  });
+
   // excluir pede um segundo toque
   let excluirArmado = false;
   function armarExcluir(sim) {
@@ -401,7 +451,7 @@
     st.livro = { titulo: '', autor: '', capaUrl: '', capaImg: null }; novaAvaliacao();
     ir(4);
   });
-  $('#btnLeituras').addEventListener('click', () => ir(4));
+  $('#btnLeituras').addEventListener('click', () => { avisoBackup(''); ir(4); });
 
   /* ---------- story ---------- */
   function dados() {
@@ -467,9 +517,9 @@
       alertaErro();
     } finally { btn.disabled = false; }
   });
-  function baixar(blob) {
+  function baixar(blob, nome = nomeArquivo()) {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = nomeArquivo();
+    a.href = URL.createObjectURL(blob); a.download = nome;
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   }
