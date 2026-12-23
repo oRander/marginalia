@@ -25,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=13">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <header class="top">
@@ -49,6 +49,20 @@
       <button type="button" id="btnRascunho" class="link">Continuar avaliação<span id="rascunhoTitulo"></span></button>
       <button type="button" id="btnDescartar" class="fechar" aria-label="Descartar rascunho">×</button>
     </div>
+    <div id="lendo" class="lendo" role="group" aria-label="Lendo agora" hidden>
+      <div class="lendo-capa"><img id="lendoCapa" alt=""></div>
+      <div class="lendo-info">
+        <span class="lendo-rotulo">Lendo agora</span>
+        <strong id="lendoTitulo"></strong>
+        <div class="lendo-pag">Página <input id="lendoPag" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" placeholder="0" aria-label="Página em que você está"> de <input id="lendoTotal" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" placeholder="total" aria-label="Total de páginas"></div>
+        <div id="lendoBarra" class="meta-barra" hidden><i></i></div>
+      </div>
+      <div class="lendo-acoes">
+        <button type="button" id="btnLendoTerminei" class="link">Terminei</button>
+        <button type="button" id="btnLendoStory" class="link">Gerar story</button>
+        <button type="button" id="btnLendoTirar" class="link">Tirar</button>
+      </div>
+    </div>
     <p id="status" class="muted" aria-live="polite"></p>
     <div id="resultados" class="grade"></div>
     <div class="rodape-tela">
@@ -67,6 +81,11 @@
         <label class="meta"><span id="metaTxt">Meta do ano</span><input id="metaNum" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="definir"></label>
       </div>
       <button type="button" id="btnLeituras" class="link">Minhas leituras</button>
+      <div id="lembrete" class="lembrete" hidden>
+        <span id="lembreteTxt" class="muted" aria-live="polite"></span>
+        <button type="button" id="btnLembrete" class="link">Baixar backup</button>
+        <button type="button" id="btnLembreteDepois" class="fechar" aria-label="Lembrar depois">×</button>
+      </div>
     </div>
   </section>
 
@@ -79,6 +98,7 @@
     <input id="foto2" type="file" accept="image/*" hidden>
     <textarea id="titulo" class="titulo" rows="1" placeholder="Título" aria-label="Título"></textarea>
     <input id="autor" class="autor" placeholder="Autor" aria-label="Autor">
+    <button type="button" id="btnAindaLendo" class="link discreto">Ainda estou lendo</button>
 
     <div id="estrelas" class="estrelas" role="slider" tabindex="0" aria-label="Nota" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"></div>
     <div id="nota" class="nota">toque nas estrelas</div>
@@ -113,6 +133,13 @@
   <section id="tela3" class="tela tela-story" hidden>
     <div class="preview"><canvas id="canvas" width="1080" height="1920"></canvas><div id="sobreCartao" hidden></div></div>
     <div class="lado">
+      <div id="opFormato" class="op-fundo">
+        <h2 class="rotulo">Formato</h2>
+        <div class="chips">
+          <button type="button" class="chip" data-formato="story">Story</button>
+          <button type="button" class="chip" data-formato="post">Post do feed</button>
+        </div>
+      </div>
       <div id="opModelo" class="op-fundo">
         <h2 class="rotulo">Modelo</h2>
         <div class="chips">
@@ -145,7 +172,7 @@
       </div>
       <button id="btnCompartilhar" class="primario largo">Compartilhar</button>
       <div class="acoes" id="acoesRetro" hidden>
-        <button class="ghost" data-ir="4">Voltar</button>
+        <button class="ghost" id="btnVoltarVista">Voltar</button>
       </div>
       <div class="acoes" id="acoesLivro">
         <button class="ghost" data-ir="2">Editar</button>
@@ -166,6 +193,7 @@
       <p class="muted">Suas leituras ficam só neste aparelho. Baixe um arquivo para não perder nada ou para levar a outro celular.</p>
       <button type="button" id="btnBaixarBackup" class="link">Baixar backup</button>
       <label class="link">Restaurar backup<input id="arquivoBackup" type="file" accept=".json,application/json" hidden></label>
+      <p id="ultimoBackup" class="muted dica-data"></p>
       <p id="statusBackup" class="muted" aria-live="polite"></p>
     </div>
     <div class="acoes">
@@ -174,8 +202,8 @@
   </section>
 </main>
 
-<script src="story.js?v=13"></script>
-<script src="leituras.js?v=13"></script>
-<script src="app.js?v=13"></script>
+<script src="story.js?v=14"></script>
+<script src="leituras.js?v=14"></script>
+<script src="app.js?v=14"></script>
 </body>
 </html>

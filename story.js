@@ -1,4 +1,4 @@
-/* Marginália — desenho do story (PNG 1080x1920) */
+/* Marginália — desenho das imagens: story (1080x1920) e post (1080x1350) */
 (function () {
   'use strict';
 
@@ -9,12 +9,20 @@
     noite:  { nome: 'Noite',      bg: '#17161C', fg: '#F3F0F7', line: '#35333E', accent: '#B9A2F2' },
   };
 
-  const W = 1080, H = 1920;
-  const TOP = 220, SIDE = 100, MAXW = W - SIDE * 2;
-  const FOOT_TEXT = 40, FOOT_BOTTOM = 124;           // texto do rodapé a 124 px da base
-  const FOOT_BASE = H - FOOT_BOTTOM;                  // linha de base do texto
-  const FOOT_LINE_Y = FOOT_BASE - FOOT_TEXT - 52;     // linha fina de 320 px acima
-  const CONTENT_LIMIT = FOOT_LINE_Y - 72;             // onde o conteúdo precisa parar
+  const W = 1080, SIDE = 100, MAXW = W - SIDE * 2, FOOT_TEXT = 40;
+  let POST, H, TOP, FOOT_BASE, FOOT_LINE_Y, CONTENT_LIMIT, CARD_W, CARD_PAD, CARD_MAX, CARD_IN;
+  /* medidas do formato; cada desenho começa chamando esta função */
+  function formato(post) {
+    POST = !!post;
+    H = POST ? 1350 : 1920;
+    TOP = POST ? 84 : 220;
+    FOOT_BASE = H - (POST ? 72 : 124);                  // linha de base do texto do rodapé
+    FOOT_LINE_Y = FOOT_BASE - FOOT_TEXT - (POST ? 36 : 52); // linha fina de 320 px acima
+    CONTENT_LIMIT = FOOT_LINE_Y - (POST ? 48 : 72);     // onde o conteúdo precisa parar
+    CARD_W = POST ? 860 : 800; CARD_PAD = POST ? 48 : 64; CARD_MAX = POST ? 1190 : 1340;
+    CARD_IN = CARD_W - CARD_PAD * 2;
+  }
+  formato(false);
   const FONT = 'Inter, "Inter Fallback", system-ui, sans-serif';
 
   function font(weight, size) { return `${weight} ${size}px ${FONT}`; }
@@ -185,6 +193,7 @@
   }
 
   function render(canvas, d, themeKey, fundo) {
+    formato(d.post);
     const t = THEMES[themeKey] || THEMES.cereja;
     if (fundo) return renderFotos(canvas, d, t, fundo);
     canvas.width = W; canvas.height = H;
@@ -197,21 +206,26 @@
     const limit = CONTENT_LIMIT - lift;
 
     // texto longo: reduz fonte e capa aos poucos
-    let p;
-    for (let s = 1; s >= 0.6; s -= 0.025) {
-      p = plan(ctx, d, s);
-      if (p.bottom <= limit) break;
+    let p, capaK = 1;
+    busca: for (let s = POST ? 0.9 : 1; s >= 0.6; s -= 0.025) {
+      for (capaK of POST ? [1, 0.85, 0.7, 0.55] : [1]) {
+        p = plan(ctx, d, s, 0, MAXW, TOP, capaK);
+        if (p.bottom <= limit) break busca;
+      }
     }
     if (p.bottom > limit && p.review) {
       for (let m = p.review.lines.length - 1; m >= 1; m--) {
-        p = plan(ctx, d, p.s, m);
+        p = plan(ctx, d, p.s, m, MAXW, TOP, capaK);
         if (p.bottom <= limit) break;
       }
     }
 
     ctx.fillStyle = t.bg;
     ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    if (POST) ctx.translate(0, Math.max(0, (limit - p.bottom) / 2));
     drawContent(ctx, d, p, t);
+    ctx.restore();
 
     plainFooter(ctx, d, t, lift);
   }
@@ -323,7 +337,6 @@
     return ctx;
   }
 
-  const CARD_W = 800, CARD_PAD = 64, CARD_MAX = 1340, CARD_IN = CARD_W - CARD_PAD * 2;
   const cardFoot = d => (d.readCount > 0 ? 176 : 128);
   const cardRoom = d => CARD_MAX - CARD_PAD * 2 - cardFoot(d);
 
@@ -376,7 +389,7 @@
     const maxW = CARD_IN, room = cardRoom(d);
     let p, capaK = 1;
     busca: for (let s = 0.76; s >= 0.56; s -= 0.02) {
-      for (capaK of [1, 0.85, 0.7]) { // diminui a capa antes de diminuir o texto
+      for (capaK of POST ? [1, 0.85, 0.7, 0.55] : [1, 0.85, 0.7]) { // diminui a capa antes de diminuir o texto
         p = plan(ctx, d, s, 0, maxW, 0, capaK);
         if (p.bottom <= room) break busca;
       }
@@ -429,14 +442,15 @@
     p.autor.forEach(l => ctx.fillText(l, W / 2, y + 38 * k));
   }
   function renderQuote(canvas, d, themeKey, fundo) {
+    formato(d.post);
     const t = THEMES[themeKey] || THEMES.cereja;
     const ctx = limpar(canvas, t);
     if (fundo) {
-      const p = planQuote(ctx, d, CARD_IN, cardRoom(d), 0.8);
+      const p = planQuote(ctx, d, CARD_IN, cardRoom(d), POST ? 0.7 : 0.8);
       return comCartao(ctx, d, t, fundo, p.h, () => drawQuote(ctx, d, p, t));
     }
     const lift = d.readCount > 0 ? 54 : 0, room = CONTENT_LIMIT - lift - TOP;
-    const p = planQuote(ctx, d, MAXW, room, 1);
+    const p = planQuote(ctx, d, MAXW, room, POST ? 0.8 : 1);
     ctx.save();
     ctx.translate(0, TOP + (room - p.h) / 2);
     drawQuote(ctx, d, p, t);
@@ -461,16 +475,18 @@
 
   /* retrospectiva do ano: d = { year, total, avg, genre, caption, covers, user } */
   function renderRetro(canvas, d, themeKey, fundo) {
+    formato(d.post);
     const t = THEMES[themeKey] || THEMES.cereja;
     const ctx = limpar(canvas, t);
+    const y0 = 232, y1 = 1480;
+    const reduzido = k => { ctx.translate(W / 2, 0); ctx.scale(k, k); ctx.translate(-W / 2, -y0); drawRetro(ctx, d, t); };
     if (fundo) {
-      const k = 0.76, y0 = 232, y1 = 1480;
-      return comCartao(ctx, d, t, fundo, (y1 - y0) * k, () => {
-        ctx.translate(W / 2, 0); ctx.scale(k, k); ctx.translate(-W / 2, -y0);
-        drawRetro(ctx, d, t);
-      });
+      const k = Math.min(0.76, cardRoom(d) / (y1 - y0));
+      return comCartao(ctx, d, t, fundo, (y1 - y0) * k, () => reduzido(k));
     }
-    drawRetro(ctx, d, t);
+    if (POST) {
+      ctx.save(); ctx.translate(0, TOP); reduzido((CONTENT_LIMIT - TOP) / (y1 - y0)); ctx.restore();
+    } else drawRetro(ctx, d, t);
     plainFooter(ctx, d, t, 0);
     return null;
   }
@@ -507,5 +523,114 @@
     });
   }
 
-  window.Story = { THEMES, render, renderRetro, renderQuote, photoFit, W, H, formatRating };
+  /* ---------- lendo agora: d = { title, author, cover, page, pages, user } ---------- */
+  function planLendo(ctx, d, maxW, room) {
+    let p;
+    for (let k = 1; k >= 0.4; k -= 0.02) {
+      ctx.font = font(700, 76 * k);
+      const titulo = clampLines(ctx, wrap(ctx, d.title || '', maxW), 3, maxW);
+      ctx.font = font(400, 42 * k);
+      const autor = d.author ? clampLines(ctx, wrap(ctx, d.author, maxW), 1, maxW) : [];
+      const pct = d.pages ? Math.min(1, d.page / d.pages) : 0;
+      p = { k, titulo, autor, pct, larg: Math.min(maxW, 720 * k) };
+      p.h = (112 + 720 + 60) * k + titulo.length * 84 * k + autor.length * 66 * k + (d.pages ? 210 * k : d.page ? 96 * k : 0);
+      if (p.h <= room) break;
+    }
+    return p;
+  }
+  function drawLendo(ctx, d, p, t) {
+    const { k } = p;
+    ctx.fillStyle = t.accent;
+    ctx.font = font(700, 56 * k);
+    ctx.fillText('Lendo agora', W / 2, 50 * k);
+    let y = 112 * k;
+    drawCover(ctx, d.cover, W / 2 - 240 * k, y, 480 * k, 720 * k, t, k);
+    y += 780 * k;
+    ctx.fillStyle = t.fg;
+    ctx.font = font(700, 76 * k);
+    p.titulo.forEach((l, i) => ctx.fillText(l, W / 2, y + 72 * k + i * 84 * k));
+    y += p.titulo.length * 84 * k;
+    ctx.fillStyle = alpha(t.fg, 0.75);
+    ctx.font = font(400, 42 * k);
+    p.autor.forEach(l => ctx.fillText(l, W / 2, y + 52 * k));
+    y += p.autor.length * 66 * k;
+    if (d.pages) {
+      const h = 18 * k, x = W / 2 - p.larg / 2;
+      const barra = (w, cor) => { ctx.fillStyle = cor; ctx.beginPath(); ctx.roundRect(x, y + 48 * k, w, h, h / 2); ctx.fill(); };
+      barra(p.larg, alpha(t.fg, 0.16));
+      if (p.pct) barra(Math.max(h, p.larg * p.pct), t.accent);
+      ctx.fillStyle = t.fg;
+      ctx.font = font(700, 64 * k);
+      ctx.fillText(Math.floor(p.pct * 100) + '%', W / 2, y + 144 * k);
+    }
+    if (d.page) {
+      ctx.fillStyle = alpha(t.fg, 0.75);
+      ctx.font = font(400, 40 * k);
+      ctx.fillText('Página ' + d.page + (d.pages ? ' de ' + d.pages : ''), W / 2, y + (d.pages ? 204 : 84) * k);
+    }
+  }
+  function renderLendo(canvas, d, themeKey, fundo) {
+    formato(d.post);
+    const t = THEMES[themeKey] || THEMES.cereja;
+    const ctx = limpar(canvas, t);
+    if (fundo) {
+      const p = planLendo(ctx, d, CARD_IN, cardRoom(d));
+      return comCartao(ctx, d, t, fundo, p.h, () => drawLendo(ctx, d, p, t));
+    }
+    const room = CONTENT_LIMIT - TOP, p = planLendo(ctx, d, MAXW, room);
+    ctx.save();
+    ctx.translate(0, TOP + (room - p.h) / 2);
+    drawLendo(ctx, d, p, t);
+    ctx.restore();
+    plainFooter(ctx, d, t, 0);
+    return null;
+  }
+
+  /* ---------- estante do ano: d = { year, books: [{ title, cover }], user } ---------- */
+  function renderEstante(canvas, d, themeKey) {
+    formato(d.post);
+    const t = THEMES[themeKey] || THEMES.cereja;
+    const ctx = limpar(canvas, t);
+    const n = d.books.length;
+    ctx.fillStyle = t.fg;
+    ctx.font = font(700, 76);
+    ctx.letterSpacing = '-1.5px';
+    ctx.fillText('Minha estante de ' + d.year, W / 2, TOP + 70);
+    ctx.letterSpacing = '0px';
+    ctx.fillStyle = alpha(t.fg, 0.7);
+    ctx.font = font(400, 40);
+    ctx.fillText(n + (n === 1 ? ' livro' : ' livros'), W / 2, TOP + 136);
+
+    // número de colunas que deixa as capas maiores; cada fileira apoia em uma prateleira
+    const y0 = TOP + 200, alt = CONTENT_LIMIT - y0, VAO = 0.14, PRAT = 0.3;
+    let cols = 1, w = 0;
+    for (let c = 1; c <= n; c++) {
+      const l = Math.ceil(n / c);
+      const cabe = Math.min(400, MAXW / (c + (c - 1) * VAO), alt / (l * 1.5 + (l - 1) * PRAT + 0.06));
+      if (cabe > w) { w = cabe; cols = c; }
+    }
+    const linhas = Math.ceil(n / cols), h = w * 1.5, passo = h + w * PRAT, esp = Math.max(3, w * 0.03);
+    const larg = Math.min(MAXW, cols * w + (cols + 1) * w * VAO);
+    const topo = y0 + (alt - (linhas * h + (linhas - 1) * w * PRAT + esp)) / 2;
+    for (let r = 0; r < linhas; r++) {
+      const fila = d.books.slice(r * cols, (r + 1) * cols), y = topo + r * passo;
+      const x0 = W / 2 - (fila.length * w + (fila.length - 1) * w * VAO) / 2;
+      fila.forEach((b, i) => {
+        const x = x0 + i * w * (1 + VAO);
+        if (b.cover) { drawCover(ctx, b.cover, x, y, w, h, t, w / 600); return; }
+        ctx.fillStyle = t.line; ctx.fillRect(x, y, w, h); // sem capa: mostra o título
+        ctx.fillStyle = t.fg;
+        const tam = w * 0.12;
+        ctx.font = font(600, tam);
+        const ls = clampLines(ctx, wrap(ctx, b.title, w * 0.84), 6, w * 0.84);
+        ls.forEach((l, j) => ctx.fillText(l, x + w / 2, y + h / 2 + (j - (ls.length - 1) / 2) * tam * 1.2 + tam * 0.35));
+      });
+      ctx.fillStyle = alpha(t.fg, 0.28);
+      ctx.fillRect(W / 2 - larg / 2, y + h, larg, esp);
+    }
+    plainFooter(ctx, d, t, 0);
+    return null;
+  }
+
+  window.Story = { THEMES, render, renderRetro, renderQuote, renderLendo, renderEstante, photoFit, W, get H() { return H; }, formatRating };
 })();
