@@ -505,6 +505,39 @@
   document.querySelectorAll('[data-fundo]').forEach(b => b.addEventListener('click', () => { st.fundo = b.dataset.fundo; desenhar(); }));
   $('#transp').addEventListener('input', e => { st.transp = +e.target.value; pintarStory(); });
 
+  // arrastar uma miniatura sobre outra troca as duas de lugar (no teclado: setas)
+  let ordenou = false;
+  function trocarLugar(a, b) {
+    [st.fotos[a], st.fotos[b]] = [st.fotos[b], st.fotos[a]];
+    return desenhar();
+  }
+  function ordenavel(d, b, i) {
+    let ini = null, alvo = -1;
+    const cheias = () => [...document.querySelectorAll('#fotosLista .foto.cheia')];
+    const soltar = () => { ini = null; d.classList.remove('levando'); d.style.transform = ''; cheias().forEach(x => x.classList.remove('alvo')); };
+    d.classList.add('ordenavel');
+    b.addEventListener('pointerdown', e => { ordenou = false; alvo = -1; ini = { x: e.clientX, y: e.clientY }; b.setPointerCapture(e.pointerId); });
+    b.addEventListener('pointermove', e => {
+      if (!ini) return;
+      const dx = e.clientX - ini.x, dy = e.clientY - ini.y;
+      if (!ordenou && Math.hypot(dx, dy) < 8) return;
+      ordenou = true;
+      d.classList.add('levando'); d.style.transform = `translate(${dx}px, ${dy}px)`;
+      const fotos = cheias();
+      alvo = fotos.findIndex((x, k) => { if (k === i) return false; const r = x.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top - 30 && e.clientY <= r.bottom + 30; });
+      fotos.forEach((x, k) => x.classList.toggle('alvo', k === alvo));
+    });
+    b.addEventListener('pointerup', () => { const k = alvo, foi = ini && ordenou; soltar(); if (foi && k >= 0) setTimeout(() => trocarLugar(i, k)); });
+    b.addEventListener('pointercancel', soltar);
+    b.addEventListener('keydown', async e => {
+      ordenou = false;
+      const k = i + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0);
+      if (k === i || !st.fotos[k]) return;
+      e.preventDefault(); await trocarLugar(i, k);
+      cheias()[k]?.firstElementChild.focus();
+    });
+  }
+
   function pintarFundo() {
     const fotos = comFotos(), n = st.fotos.length;
     $('#opFundo').hidden = !!st.retro;
@@ -516,7 +549,8 @@
     $('#transp').value = st.transp;
     $('.preview').classList.toggle('arrastavel', fotos && n > 0);
     $('#btnCompartilhar').disabled = fotos && !n;
-    $('#dicaFotos').textContent = n ? 'Arraste a foto na imagem para ajustar.' : 'Escolha de 1 a 4 fotos.';
+    $('#dicaFotos').textContent = !n ? 'Escolha de 1 a 4 fotos.' : n === 1 ? 'Arraste a foto na imagem para ajustar.'
+      : 'Arraste as miniaturas para trocar as fotos de lugar. Na imagem, arraste para ajustar.';
     const lista = $('#fotosLista');
     lista.innerHTML = '';
     for (let i = 0; i < 4; i++) {
@@ -524,7 +558,8 @@
       d.className = 'foto' + (f ? ' cheia' : ''); b.type = 'button';
       b.setAttribute('aria-label', f ? 'Trocar foto ' + (i + 1) : 'Adicionar foto');
       if (f) b.style.backgroundImage = `url(${f.mini})`; else b.textContent = '+';
-      b.onclick = () => pedirFoto(i);
+      b.onclick = () => { if (!ordenou) pedirFoto(i); };
+      if (f && n > 1) ordenavel(d, b, i);
       d.append(b);
       if (f) {
         const x = document.createElement('button'); x.type = 'button'; x.className = 'tirar'; x.textContent = '×';
