@@ -21,7 +21,7 @@ button, input, textarea { font: inherit; color: inherit; }
 }
 .brand { font-weight: 800; letter-spacing: -.02em; font-size: 18px; }
 .steps { display: flex; gap: 18px; list-style: none; margin: 0; padding: 0; font-size: 13px; font-weight: 600; }
-.steps li { opacity: .35; }
+.steps li { opacity: .35; white-space: nowrap; }
 .steps li.on { opacity: 1; color: var(--accent); }
 .steps li::before { content: attr(data-step) "  "; }
 
@@ -55,7 +55,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 22px 48px; }
 .livro .a { font-size: 13px; opacity: .75; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Livros lidos no ano */
-.lidos { margin-top: 40px; font-size: 15px; }
+.lidos { font-size: 15px; }
 .lidos-linha { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 6px; }
 .lidos button {
   width: 44px; height: 44px; padding: 0; border-radius: 50%; border: 2px solid var(--line); background: transparent;
@@ -68,7 +68,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 0 22px 48px; }
 }
 .lidos input:focus { border-bottom-color: var(--line); }
 
-.rodape-tela { display: flex; flex-direction: column; align-items: center; gap: 18px; margin-top: 40px; }
+.rodape-tela { display: flex; flex-direction: column; align-items: center; gap: 26px; margin-top: 26px; }
 .linha { width: 160px; height: 2px; background: var(--line); }
 .link { font-weight: 700; cursor: pointer; font-size: 16px; }
 .link:hover { color: var(--accent); }
@@ -164,4 +164,9 @@ body.escuro .preview canvas { box-shadow: 0 18px 50px rgba(0,0,0,.6), 0 0 0 1px 
   .top { padding: 14px 16px; }
   main { padding: 0 16px 40px; }
   .estrelas svg { width: 44px; height: 44px; }
+}
+/* com o botão "Instalar app" visível, as etapas descem para a segunda linha */
+@media (max-width: 560px) {
+  .top:has(#btnInstalar:not([hidden])) { flex-wrap: wrap; }
+  .top:has(#btnInstalar:not([hidden])) .steps { order: 3; width: 100%; justify-content: center; gap: 22px; }
 }

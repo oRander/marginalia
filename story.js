@@ -106,10 +106,12 @@
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
     } else {
+      ctx.save();
       ctx.fillStyle = alpha(t.fg, 0.35);
       ctx.font = font(600, 36 * s);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('sem capa', x + w / 2, y + h / 2);
+      ctx.restore();
     }
   }
 
