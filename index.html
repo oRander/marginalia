@@ -25,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <header class="top">
@@ -60,6 +60,7 @@
         </div>
         <div id="lidosTxt" class="muted"></div>
       </div>
+      <button type="button" id="btnLeituras" class="link">Minhas leituras</button>
     </div>
   </section>
 
@@ -92,9 +93,10 @@
     </div>
 
     <div class="acoes">
-      <button class="ghost" data-ir="1">Voltar</button>
+      <button class="ghost" id="btnVoltar">Voltar</button>
       <button id="btnGerar" class="primario">Gerar story</button>
     </div>
+    <button type="button" id="btnExcluir" class="link discreto" hidden>Excluir leitura</button>
   </section>
 
   <!-- 3. STORY -->
@@ -103,18 +105,33 @@
     <div class="lado">
       <h2 class="rotulo">Tema</h2>
       <div id="temas" class="temas"></div>
-      <label class="opcao" id="opLidos" hidden><input type="checkbox" id="mostrarLidos"><span>Mostrar número da leitura</span></label>
+      <div class="opcao" id="opLidos" hidden>
+        <label><input type="checkbox" id="mostrarLidos"><span>Mostrar número da leitura</span></label>
+        <input id="numLeitura" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" aria-label="Número desta leitura no ano">
+      </div>
       <button id="btnCompartilhar" class="primario largo">Compartilhar</button>
       <div class="acoes">
         <button class="ghost" data-ir="2">Editar</button>
         <button class="ghost" id="btnNovo">Novo livro</button>
       </div>
+      <p id="salvo" class="muted dica" aria-live="polite"></p>
       <p id="dicaIos" class="muted dica" hidden>No iPhone: toque em Compartilhar do Safari e depois em “Adicionar à Tela de Início” para instalar o app.</p>
+    </div>
+  </section>
+
+  <!-- 4. MINHAS LEITURAS -->
+  <section id="tela4" class="tela" hidden>
+    <h1 class="big menor">Minhas leituras</h1>
+    <p id="semLeituras" class="muted" hidden>As avaliações aparecem aqui depois que você gera o story.</p>
+    <div id="listaLeituras" class="anos"></div>
+    <div class="acoes">
+      <button class="ghost" data-ir="1">Voltar</button>
     </div>
   </section>
 </main>
 
-<script src="story.js?v=7"></script>
-<script src="app.js?v=7"></script>
+<script src="story.js?v=8"></script>
+<script src="leituras.js?v=8"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
