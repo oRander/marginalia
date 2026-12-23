@@ -11,7 +11,9 @@
     livro: { titulo: '', autor: '', capaUrl: '', capaImg: null },
     nota: 0, resenha: '', genero: '', selos: [],
     id: '', criado: 0, ano: 0, num: 0, daLista: false, // leitura salva
-    fundo: 'liso', fotos: [], transp: 50, // fundo do story; as fotos não são salvas
+    data: '', modelo: 'avaliacao', citacao: '',
+    // fundo do story do livro e da retrospectiva; as fotos não são salvas
+    fundoLivro: { tipo: 'liso', fotos: [] }, fundoRetro: { tipo: 'liso', fotos: [] }, transp: 50,
     retro: 0, // ano da retrospectiva aberta na tela do story
     user: localStorage.getItem('marginalia.user') || '',
     tema: localStorage.getItem('marginalia.tema') || 'cereja',
@@ -35,6 +37,8 @@
     [1, 2, 3, 4].forEach(i => { $('#tela' + i).hidden = i !== n; });
     document.querySelectorAll('.steps li').forEach(li => li.classList.toggle('on', +li.dataset.step === n && !retro));
     window.scrollTo(0, 0);
+    if (timerRascunho) salvarRascunho();
+    if (n === 1) pintarRascunho();
     if (n === 2) preencherAvaliar();
     if (n === 3) desenhar();
     if (n === 4) listarLeituras();
@@ -132,12 +136,23 @@
   const anoAtual = () => new Date().getFullYear();
   const chaveLidos = ano => 'marginalia.lidos.' + ano;
   const lerLidos = (ano = anoAtual()) => parseInt(localStorage.getItem(chaveLidos(ano)), 10) || 0;
+  const chaveMeta = ano => 'marginalia.meta.' + ano;
+  const lerMeta = (ano = anoAtual()) => parseInt(localStorage.getItem(chaveMeta(ano)), 10) || 0;
+  function salvarMeta(n, ano = anoAtual()) {
+    if (n > 0) localStorage.setItem(chaveMeta(ano), Math.min(999, n)); else localStorage.removeItem(chaveMeta(ano));
+    pintarLidos();
+  }
   function pintarLidos() {
     const n = lerLidos();
     $('#lidosNum').value = n;
     $('#lidosMenos').disabled = n <= 0;
     $('#lidosMais').disabled = n >= 999;
-    $('#lidosTxt').textContent = (n === 1 ? 'livro lido em ' : 'livros lidos em ') + anoAtual();
+    const meta = lerMeta();
+    $('#lidosTxt').textContent = (meta ? `de ${meta} ${meta === 1 ? 'livro' : 'livros'} em ` : n === 1 ? 'livro lido em ' : 'livros lidos em ') + anoAtual();
+    $('#metaBarra').hidden = !meta;
+    $('#metaBarra i').style.width = (meta ? Math.min(100, n / meta * 100) : 0) + '%';
+    $('#metaTxt').textContent = meta && n >= meta ? 'Meta batida!' : 'Meta do ano';
+    $('#metaNum').value = meta || '';
   }
   function salvarLidos(n, ano = anoAtual()) {
     localStorage.setItem(chaveLidos(ano), Math.max(0, Math.min(999, n || 0)));
@@ -145,6 +160,9 @@
   }
   $('#lidosMenos').addEventListener('click', () => salvarLidos(lerLidos() - 1));
   $('#lidosMais').addEventListener('click', () => salvarLidos(lerLidos() + 1));
+  $('#metaNum').addEventListener('focus', e => e.target.select());
+  $('#metaNum').addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+  $('#metaNum').addEventListener('change', e => salvarMeta(parseInt(e.target.value.replace(/\D/g, ''), 10) || 0)); // vazio tira a meta
   $('#lidosNum').addEventListener('focus', e => e.target.select());
   $('#lidosNum').addEventListener('change', e => {
     const n = parseInt(e.target.value.replace(/\D/g, ''), 10);
@@ -177,7 +195,7 @@
   async function escolher(l) {
     const livro = st.livro = { titulo: l.titulo, autor: l.autor, capaUrl: l.thumb, capaImg: null };
     novaAvaliacao();
-    ir(2);
+    ir(2); mudou();
     $('#status').textContent = '';
     let img = await capaExportavel(l.capa);
     if (!img && l.thumb !== l.capa) img = await capaExportavel(l.thumb);
@@ -186,6 +204,7 @@
     else st.livro.capaUrl = '';
     mostrarCapa();
     if (st.id) Leituras.salvar(registro()).catch(() => {}); // a capa chegou depois de salvar
+    else mudou();
     if (telaAtual === 3) desenhar();
   }
 
@@ -195,6 +214,7 @@
     carregar(url, false).then(img => {
       if (telaAtual !== 2) { st.livro = { titulo: $('#q').value.trim(), autor: '', capaUrl: url, capaImg: img }; novaAvaliacao(); ir(2); }
       else { st.livro.capaImg = img; st.livro.capaUrl = url; mostrarCapa(); }
+      mudou();
       if (!st.livro.titulo) setTimeout(() => $('#titulo').focus(), 100);
     });
   }
@@ -206,7 +226,8 @@
   function novaAvaliacao() {
     st.nota = 0; st.resenha = ''; st.genero = ''; st.selos = [];
     st.id = ''; st.criado = 0; st.ano = 0; st.num = 0; st.daLista = false;
-    st.fundo = 'liso'; st.fotos = [];
+    st.data = ''; st.modelo = 'avaliacao'; st.citacao = '';
+    st.fundoLivro = { tipo: 'liso', fotos: [] };
   }
 
   function mostrarCapa() {
@@ -223,17 +244,62 @@
     $('#autor').value = st.livro.autor;
     $('#resenha').value = st.resenha; contar();
     $('#user').value = st.user;
+    $('#data').max = hoje(); $('#data').value = st.data; pintarDicaData();
     $('#btnExcluir').hidden = !st.id; armarExcluir(false);
     pintarEstrelas(); pintarChips();
   }
-  $('#titulo').addEventListener('input', e => { st.livro.titulo = e.target.value.replace(/\n/g, ' '); autoAltura(e.target); });
-  $('#autor').addEventListener('input', e => { st.livro.autor = e.target.value; });
+  $('#titulo').addEventListener('input', e => { st.livro.titulo = e.target.value.replace(/\n/g, ' '); autoAltura(e.target); mudou(); });
+  $('#autor').addEventListener('input', e => { st.livro.autor = e.target.value; mudou(); });
   function contar() { $('#contador').textContent = $('#resenha').value.length + '/180'; }
-  $('#resenha').addEventListener('input', e => { st.resenha = e.target.value.slice(0, 180); contar(); });
+  $('#resenha').addEventListener('input', e => { st.resenha = e.target.value.slice(0, 180); contar(); mudou(); });
   $('#user').addEventListener('input', e => {
     st.user = e.target.value.replace(/^@+/, '').replace(/\s/g, '');
     if (e.target.value !== st.user) e.target.value = st.user;
     localStorage.setItem('marginalia.user', st.user);
+  });
+
+  const hoje = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
+  const dataValida = v => (/^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v)) && v >= '1900-01-01' && v <= hoje() ? v : '');
+  function pintarDicaData() {
+    $('#dicaData').textContent = 'Conta nas leituras de ' + (st.data ? +st.data.slice(0, 4) : st.ano || anoAtual()) + '.';
+  }
+  $('#data').addEventListener('change', e => {
+    st.data = dataValida(e.target.value);
+    if (e.target.value !== st.data) e.target.value = st.data; // data futura ou inválida
+    pintarDicaData(); mudou();
+  });
+
+  /* rascunho: guarda sozinho o que ainda não virou story */
+  const RASCUNHO = 'marginalia.rascunho';
+  let timerRascunho = 0, capaCache = { img: null, url: '' };
+  function mudou() { clearTimeout(timerRascunho); timerRascunho = setTimeout(salvarRascunho, 400); }
+  function salvarRascunho() {
+    clearTimeout(timerRascunho); timerRascunho = 0;
+    if (capaCache.img !== st.livro.capaImg) capaCache = { img: st.livro.capaImg, url: capaParaSalvar(st.livro.capaImg) };
+    const { titulo, autor, capaUrl } = st.livro;
+    const r = { titulo, autor, capa: capaCache.url || (/^https:/.test(capaUrl) ? capaUrl : ''), nota: st.nota, resenha: st.resenha, genero: st.genero, selos: st.selos,
+      data: st.data, citacao: st.citacao, id: st.id, criado: st.criado, ano: st.ano, num: st.num, daLista: st.daLista };
+    try { localStorage.setItem(RASCUNHO, JSON.stringify(r)); } catch { /* sem espaço */ }
+  }
+  function lerRascunho() { try { return JSON.parse(localStorage.getItem(RASCUNHO)); } catch { return null; } }
+  function apagarRascunho() { clearTimeout(timerRascunho); timerRascunho = 0; localStorage.removeItem(RASCUNHO); pintarRascunho(); }
+  function pintarRascunho() {
+    const r = lerRascunho();
+    $('#rascunho').hidden = !r;
+    $('#rascunhoTitulo').textContent = r?.titulo?.trim() ? ' de ' + r.titulo.trim() : '';
+  }
+  // saiu do app no meio da digitação
+  document.addEventListener('visibilitychange', () => { if (document.hidden && timerRascunho) salvarRascunho(); });
+  window.addEventListener('pagehide', () => { if (timerRascunho) salvarRascunho(); });
+  $('#btnDescartar').addEventListener('click', apagarRascunho);
+  $('#btnRascunho').addEventListener('click', async () => {
+    const r = lerRascunho();
+    if (!r) return;
+    const img = r.capa ? await (r.capa.startsWith('data:') ? carregar(r.capa).catch(() => null) : capaExportavel(r.capa)) : null;
+    novaAvaliacao();
+    st.livro = { titulo: r.titulo, autor: r.autor, capaUrl: img ? img.src : '', capaImg: img };
+    ['nota', 'resenha', 'genero', 'selos', 'data', 'citacao', 'id', 'criado', 'ano', 'num', 'daLista'].forEach(k => { st[k] = r[k]; });
+    ir(2);
   });
 
   // estrelas com meia estrela
@@ -263,12 +329,12 @@
   let arrastando = false;
   est.addEventListener('pointerdown', e => { arrastando = true; est.setPointerCapture(e.pointerId); st.nota = notaPorX(e.clientX); pintarEstrelas(); });
   est.addEventListener('pointermove', e => { if (arrastando) { st.nota = notaPorX(e.clientX); pintarEstrelas(); } });
-  est.addEventListener('pointerup', () => { arrastando = false; });
+  est.addEventListener('pointerup', () => { arrastando = false; mudou(); });
   est.addEventListener('keydown', e => {
     if (e.key === 'ArrowRight' || e.key === 'ArrowUp') st.nota = Math.min(5, st.nota + 0.5);
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') st.nota = Math.max(0.5, st.nota - 0.5);
     else return;
-    e.preventDefault(); pintarEstrelas();
+    e.preventDefault(); pintarEstrelas(); mudou();
   });
 
   function pintarChips() {
@@ -277,7 +343,7 @@
     GENEROS.forEach(nome => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (st.genero === nome ? ' on' : ''); b.textContent = nome;
       b.setAttribute('aria-pressed', st.genero === nome);
-      b.onclick = () => { st.genero = st.genero === nome ? '' : nome; pintarChips(); };
+      b.onclick = () => { st.genero = st.genero === nome ? '' : nome; pintarChips(); mudou(); };
       g.appendChild(b);
     });
     SELOS.forEach(nome => {
@@ -285,7 +351,7 @@
       const b = document.createElement('button'); b.type = 'button'; b.className = 'chip' + (on ? ' on' : ''); b.textContent = nome;
       b.setAttribute('aria-pressed', on);
       b.disabled = !on && st.selos.length >= 3;
-      b.onclick = () => { st.selos = on ? st.selos.filter(x => x !== nome) : [...st.selos, nome].slice(0, 3); pintarChips(); };
+      b.onclick = () => { st.selos = on ? st.selos.filter(x => x !== nome) : [...st.selos, nome].slice(0, 3); pintarChips(); mudou(); };
       s.appendChild(b);
     });
   }
@@ -315,19 +381,24 @@
   function registro() {
     return { id: st.id, criado: st.criado, atualizado: Date.now(), ano: st.ano, num: st.num,
       titulo: st.livro.titulo.trim(), autor: st.livro.autor.trim(), capa: capaParaSalvar(st.livro.capaImg),
-      nota: st.nota, resenha: st.resenha.trim(), genero: st.genero, selos: [...st.selos] };
+      nota: st.nota, resenha: st.resenha.trim(), genero: st.genero, selos: [...st.selos], data: st.data, citacao: st.citacao.trim() };
   }
   async function guardar() {
     const nova = !st.id;
-    if (nova) { // leitura nova soma um no contador do ano
-      st.id = Leituras.novoId(); st.criado = Date.now(); st.ano = anoAtual();
-      salvarLidos(lerLidos() + 1); st.num = lerLidos();
+    // a data é opcional: sem ela, vale o ano que a leitura já tinha ou o atual
+    const ano = st.data ? +st.data.slice(0, 4) : st.ano || anoAtual();
+    if (nova) { st.id = Leituras.novoId(); st.criado = Date.now(); }
+    if (nova || ano !== st.ano) { // soma no contador do ano; se mudou de ano, tira do anterior
+      if (!nova) salvarLidos(lerLidos(st.ano) - 1, st.ano);
+      salvarLidos(lerLidos(ano) + 1, ano);
+      st.ano = ano; st.num = lerLidos(ano);
     }
     try {
       await Leituras.salvar(registro());
       $('#salvo').textContent = 'Salvo em “Minhas leituras”.';
+      apagarRascunho();
     } catch {
-      if (nova) { st.id = ''; salvarLidos(lerLidos() - 1); }
+      if (nova) { st.id = ''; salvarLidos(lerLidos(ano) - 1, ano); }
       $('#salvo').textContent = 'Não deu para salvar a leitura neste navegador, mas você pode compartilhar o story.';
     }
   }
@@ -348,7 +419,7 @@
       doAno.forEach(l => grade.appendChild(cartao(l)));
       const retro = document.createElement('button');
       retro.type = 'button'; retro.className = 'ghost retro'; retro.textContent = 'Retrospectiva de ' + ano;
-      retro.addEventListener('click', () => ir(3, ano));
+      retro.addEventListener('click', () => { st.fundoRetro = { tipo: 'liso', fotos: [] }; ir(3, ano); });
       alvo.append(topo, grade, retro);
     });
   }
@@ -384,7 +455,7 @@
     st.livro = { titulo: l.titulo, autor: l.autor, capaUrl: img ? l.capa : '', capaImg: img };
     novaAvaliacao();
     Object.assign(st, { id: l.id, criado: l.criado, ano: l.ano, num: l.num, daLista: true,
-      nota: l.nota, resenha: l.resenha, genero: l.genero, selos: [...l.selos] });
+      nota: l.nota, resenha: l.resenha, genero: l.genero, selos: [...l.selos], data: l.data || '', citacao: l.citacao || '' });
     ir(2);
   }
 
@@ -393,9 +464,12 @@
   $('#btnBaixarBackup').addEventListener('click', async () => {
     try {
       const leituras = await Leituras.todas();
-      const lidos = {};
-      Object.keys(localStorage).forEach(k => { const m = /^marginalia\.lidos\.(\d{4})$/.exec(k); if (m) lidos[m[1]] = lerLidos(m[1]); });
-      const blob = new Blob([JSON.stringify({ app: 'marginalia', versao: 1, user: st.user, lidos, leituras })], { type: 'application/json' });
+      const lidos = {}, metas = {};
+      Object.keys(localStorage).forEach(k => {
+        const m = /^marginalia\.(lidos|meta)\.(\d{4})$/.exec(k);
+        if (m) (m[1] === 'lidos' ? lidos : metas)[m[2]] = parseInt(localStorage.getItem(k), 10) || 0;
+      });
+      const blob = new Blob([JSON.stringify({ app: 'marginalia', versao: 1, user: st.user, lidos, metas, leituras })], { type: 'application/json' });
       const d = new Date(), dois = n => String(n).padStart(2, '0');
       baixar(blob, `marginalia-backup-${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}.json`);
       avisoBackup('Backup gerado. Guarde o arquivo em um lugar seguro.');
@@ -407,12 +481,14 @@
     const txt = (v, max) => (typeof v === 'string' ? v : '').slice(0, max);
     const num = v => (Number.isFinite(v) ? v : 0);
     if (!l || !txt(l.id, 40) || !txt(l.titulo, 300).trim()) return null;
-    const nota = Math.round(num(l.nota) * 2) / 2, ano = Math.round(num(l.ano));
+    const data = dataValida(txt(l.data, 10));
+    const nota = Math.round(num(l.nota) * 2) / 2, ano = data ? +data.slice(0, 4) : Math.round(num(l.ano));
     if (nota < 0.5 || nota > 5 || ano < 1900 || ano > 9999) return null;
     return {
       id: txt(l.id, 40), criado: num(l.criado), atualizado: num(l.atualizado), ano,
       num: Math.max(0, Math.min(999, Math.round(num(l.num)))),
       titulo: txt(l.titulo, 300), autor: txt(l.autor, 300), nota, resenha: txt(l.resenha, 180),
+      data, citacao: txt(l.citacao, 280),
       genero: GENEROS.includes(l.genero) ? l.genero : '',
       selos: SELOS.filter(s => Array.isArray(l.selos) && l.selos.includes(s)).slice(0, 3),
       capa: /^data:image\/(jpeg|png|webp);base64,/.test(l.capa) ? l.capa : '',
@@ -432,6 +508,7 @@
       (await Leituras.todas()).forEach(l => { total[l.ano] = (total[l.ano] || 0) + 1; });
       Object.entries(b.lidos || {}).forEach(([ano, n]) => { if (/^\d{4}$/.test(ano) && Number.isInteger(n)) total[ano] = Math.max(total[ano] || 0, n); });
       Object.entries(total).forEach(([ano, n]) => { if (n > lerLidos(ano)) salvarLidos(n, ano); });
+      Object.entries(b.metas || {}).forEach(([ano, n]) => { if (/^\d{4}$/.test(ano) && Number.isInteger(n) && n > 0 && !lerMeta(ano)) salvarMeta(n, ano); });
       if (!st.user && typeof b.user === 'string') { st.user = b.user.replace(/[@\s]/g, '').slice(0, 60); localStorage.setItem('marginalia.user', st.user); }
       await listarLeituras();
       avisoBackup(!entram.length ? 'Tudo desse backup já estava aqui.' : entram.length === 1 ? '1 leitura restaurada.' : entram.length + ' leituras restauradas.');
@@ -450,7 +527,7 @@
     const { id, ano } = st;
     if (!id) return;
     try { await Leituras.excluir(id); } catch { armarExcluir(false); return; }
-    salvarLidos(lerLidos(ano) - 1, ano);
+    salvarLidos(lerLidos(ano) - 1, ano); apagarRascunho();
     st.livro = { titulo: '', autor: '', capaUrl: '', capaImg: null }; novaAvaliacao();
     ir(4);
   });
@@ -467,8 +544,18 @@
     localStorage.setItem('marginalia.mostrarLidos', st.mostrarLidos ? '1' : '0');
     desenhar();
   });
+  /* modelo: avaliação ou citação */
+  let timerCitacao = 0;
+  const comCitacao = () => st.modelo === 'citacao' && !st.retro;
+  document.querySelectorAll('[data-modelo]').forEach(b => b.addEventListener('click', () => { st.modelo = b.dataset.modelo; desenhar(); }));
+  $('#citacao').addEventListener('input', e => { st.citacao = e.target.value.replace(/\n/g, ' ').slice(0, 280); desenhar();
+    clearTimeout(timerCitacao); timerCitacao = setTimeout(() => { if (st.id) Leituras.salvar(registro()).catch(() => {}); }, 400);
+  });
+
   /* fundo com fotos */
-  const comFotos = () => st.fundo === 'fotos' && !st.retro;
+  const fundoAtual = () => (st.retro ? st.fundoRetro : st.fundoLivro);
+  const comFotos = () => fundoAtual().tipo === 'fotos';
+  let retroDados = null;
   let areas = null, trocar = -1; // trocar: qual foto será substituída (-1 = adicionar)
 
   async function lerFoto(file) {
@@ -486,12 +573,12 @@
     } finally { URL.revokeObjectURL(url); }
   }
   function pedirFoto(i) {
-    trocar = i < st.fotos.length ? i : -1;
+    trocar = i < fundoAtual().fotos.length ? i : -1;
     $('#fotosFundo').multiple = trocar < 0;
     $('#fotosFundo').click();
   }
   $('#fotosFundo').addEventListener('change', async e => {
-    const arqs = [...e.target.files], qual = trocar, lista = st.fotos; e.target.value = '';
+    const arqs = [...e.target.files], qual = trocar, lista = fundoAtual().fotos; e.target.value = '';
     let falhou = false;
     for (const a of arqs.slice(0, qual < 0 ? 4 - lista.length : 1)) {
       try {
@@ -502,13 +589,13 @@
     await desenhar();
     if (falhou) $('#dicaFotos').textContent = 'Não deu para abrir uma das fotos. Tente outra, em JPG ou PNG.';
   });
-  document.querySelectorAll('[data-fundo]').forEach(b => b.addEventListener('click', () => { st.fundo = b.dataset.fundo; desenhar(); }));
+  document.querySelectorAll('[data-fundo]').forEach(b => b.addEventListener('click', () => { fundoAtual().tipo = b.dataset.fundo; desenhar(); }));
   $('#transp').addEventListener('input', e => { st.transp = +e.target.value; pintarStory(); });
 
   // arrastar uma miniatura sobre outra troca as duas de lugar (no teclado: setas)
   let ordenou = false;
   function trocarLugar(a, b) {
-    [st.fotos[a], st.fotos[b]] = [st.fotos[b], st.fotos[a]];
+    [fundoAtual().fotos[a], fundoAtual().fotos[b]] = [fundoAtual().fotos[b], fundoAtual().fotos[a]];
     return desenhar();
   }
   function ordenavel(d, b, i) {
@@ -532,29 +619,36 @@
     b.addEventListener('keydown', async e => {
       ordenou = false;
       const k = i + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0);
-      if (k === i || !st.fotos[k]) return;
+      if (k === i || !fundoAtual().fotos[k]) return;
       e.preventDefault(); await trocarLugar(i, k);
       cheias()[k]?.firstElementChild.focus();
     });
   }
 
   function pintarFundo() {
-    const fotos = comFotos(), n = st.fotos.length;
-    $('#opFundo').hidden = !!st.retro;
+    const fotos = comFotos(), n = fundoAtual().fotos.length;
     document.querySelectorAll('[data-fundo]').forEach(b => {
-      const on = b.dataset.fundo === st.fundo;
+      const on = b.dataset.fundo === fundoAtual().tipo;
       b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
     });
     $('#painelFotos').hidden = !fotos;
     $('#transp').value = st.transp;
     $('.preview').classList.toggle('arrastavel', fotos && n > 0);
-    $('#btnCompartilhar').disabled = fotos && !n;
+    $('#btnCompartilhar').disabled = (fotos && !n) || (comCitacao() && !st.citacao.trim());
+    $('#opModelo').hidden = !!st.retro;
+    document.querySelectorAll('[data-modelo]').forEach(b => {
+      const on = b.dataset.modelo === st.modelo;
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+    });
+    $('#campoCitacao').hidden = !comCitacao();
+    if ($('#citacao').value !== st.citacao) $('#citacao').value = st.citacao;
+    $('#contadorCitacao').textContent = st.citacao.length + '/280';
     $('#dicaFotos').textContent = !n ? 'Escolha de 1 a 4 fotos.' : n === 1 ? 'Arraste a foto na imagem para ajustar.'
       : 'Arraste as miniaturas para trocar as fotos de lugar. Na imagem, arraste para ajustar.';
     const lista = $('#fotosLista');
     lista.innerHTML = '';
     for (let i = 0; i < 4; i++) {
-      const f = st.fotos[i], d = document.createElement('div'), b = document.createElement('button');
+      const f = fundoAtual().fotos[i], d = document.createElement('div'), b = document.createElement('button');
       d.className = 'foto' + (f ? ' cheia' : ''); b.type = 'button';
       b.setAttribute('aria-label', f ? 'Trocar foto ' + (i + 1) : 'Adicionar foto');
       if (f) b.style.backgroundImage = `url(${f.mini})`; else b.textContent = '+';
@@ -564,7 +658,7 @@
       if (f) {
         const x = document.createElement('button'); x.type = 'button'; x.className = 'tirar'; x.textContent = '×';
         x.setAttribute('aria-label', 'Tirar foto ' + (i + 1));
-        x.onclick = () => { st.fotos.splice(i, 1); desenhar(); };
+        x.onclick = () => { fundoAtual().fotos.splice(i, 1); desenhar(); };
         d.append(x);
       }
       lista.append(d);
@@ -572,8 +666,11 @@
   }
   function pintarStory() {
     // transparência de 0 a 100 vira cartão de 100% a 70% opaco: abaixo disso o texto some
-    const fundo = comFotos() ? { photos: st.fotos, opacity: 1 - st.transp / 100 * 0.3 } : null;
-    areas = Story.render($('#canvas'), dados(), st.tema, fundo) || null;
+    const fundo = comFotos() ? { photos: fundoAtual().fotos, opacity: 1 - st.transp / 100 * 0.3 } : null;
+    const tela = $('#canvas');
+    if (st.retro) areas = Story.renderRetro(tela, retroDados, st.tema, fundo);
+    else if (comCitacao()) areas = Story.renderQuote(tela, { ...dados(), quote: st.citacao.trim() || 'Sua frase aparece aqui' }, st.tema, fundo);
+    else areas = Story.render(tela, dados(), st.tema, fundo) || null;
     const s = $('#sobreCartao');
     s.hidden = !areas;
     if (areas) {
@@ -589,7 +686,7 @@
   $('#canvas').addEventListener('pointerdown', e => {
     moveu = false; arrasto = null;
     if (!comFotos()) return;
-    const p = pontoCanvas(e), i = fotoEm(p), f = st.fotos[i];
+    const p = pontoCanvas(e), i = fotoEm(p), f = fundoAtual().fotos[i];
     if (!f) return;
     arrasto = { p, f, fx: f.fx, fy: f.fy, cx: e.clientX, cy: e.clientY, ...Story.photoFit(f.img, areas.cells[i]) };
     $('#canvas').setPointerCapture(e.pointerId);
@@ -601,7 +698,7 @@
     const p = pontoCanvas(e), a = arrasto, lim = v => Math.max(0, Math.min(1, v));
     if (a.sobraX > 1) a.f.fx = lim(a.fx - (p.x - a.p.x) / a.sobraX);
     if (a.sobraY > 1) a.f.fy = lim(a.fy - (p.y - a.p.y) / a.sobraY);
-    if (!quadro) quadro = requestAnimationFrame(() => { quadro = 0; if (comFotos()) pintarStory(); });
+    if (!quadro) quadro = requestAnimationFrame(() => { quadro = 0; if (telaAtual === 3 && comFotos()) pintarStory(); });
   });
   ['pointerup', 'pointercancel'].forEach(t => $('#canvas').addEventListener(t, () => { arrasto = null; }));
   $('#canvas').addEventListener('click', e => {
@@ -632,8 +729,7 @@
     pintarFundo();
     if (retro) {
       const d = await dadosRetro(retro);
-      areas = null; $('#sobreCartao').hidden = true;
-      if (st.retro === retro) Story.renderRetro($('#canvas'), d, st.tema);
+      if (st.retro === retro) { retroDados = d; pintarStory(); }
     } else if (!st.retro) pintarStory();
   }
 
@@ -648,7 +744,7 @@
 
   function nomeArquivo() {
     if (st.retro) return 'marginalia-retrospectiva-' + st.retro + '.png';
-    return 'marginalia-' + (norm(st.livro.titulo).slice(0, 40) || 'story') + '.png';
+    return 'marginalia-' + (comCitacao() ? 'citacao-' : '') + (norm(st.livro.titulo).slice(0, 40) || 'story') + '.png';
   }
   $('#btnCompartilhar').addEventListener('click', async () => {
     const btn = $('#btnCompartilhar');

@@ -25,7 +25,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
 <header class="top">
@@ -45,6 +45,10 @@
     <form id="formBusca" class="busca" autocomplete="off">
       <input id="q" type="search" placeholder="Digite o nome do livro" enterkeyhint="search" aria-label="Nome do livro">
     </form>
+    <div id="rascunho" class="rascunho" hidden>
+      <button type="button" id="btnRascunho" class="link">Continuar avaliação<span id="rascunhoTitulo"></span></button>
+      <button type="button" id="btnDescartar" class="fechar" aria-label="Descartar rascunho">×</button>
+    </div>
     <p id="status" class="muted" aria-live="polite"></p>
     <div id="resultados" class="grade"></div>
     <div class="rodape-tela">
@@ -59,6 +63,8 @@
           <button type="button" id="lidosMais" aria-label="Somar um livro">+</button>
         </div>
         <div id="lidosTxt" class="muted"></div>
+        <div id="metaBarra" class="meta-barra" hidden><i></i></div>
+        <label class="meta"><span id="metaTxt">Meta do ano</span><input id="metaNum" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" autocomplete="off" placeholder="definir"></label>
       </div>
       <button type="button" id="btnLeituras" class="link">Minhas leituras</button>
     </div>
@@ -88,6 +94,10 @@
     <h2 class="rotulo">Selos <span class="muted">(até 3)</span></h2>
     <div id="selos" class="chips"></div>
 
+    <h2 class="rotulo">Terminei em <span class="muted">(opcional)</span></h2>
+    <input id="data" class="data" type="date" min="1900-01-01" aria-label="Data em que terminou a leitura, opcional">
+    <p id="dicaData" class="muted dica-data"></p>
+
     <div class="arroba">
       <span>@</span><input id="user" placeholder="seuusuario" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Seu @ do Instagram">
     </div>
@@ -103,6 +113,17 @@
   <section id="tela3" class="tela tela-story" hidden>
     <div class="preview"><canvas id="canvas" width="1080" height="1920"></canvas><div id="sobreCartao" hidden></div></div>
     <div class="lado">
+      <div id="opModelo" class="op-fundo">
+        <h2 class="rotulo">Modelo</h2>
+        <div class="chips">
+          <button type="button" class="chip" data-modelo="avaliacao">Avaliação</button>
+          <button type="button" class="chip" data-modelo="citacao">Citação</button>
+        </div>
+        <div class="campo" id="campoCitacao" hidden>
+          <textarea id="citacao" maxlength="280" rows="3" placeholder="Escreva uma frase marcante do livro…" aria-label="Citação"></textarea>
+          <span id="contadorCitacao" class="contador">0/280</span>
+        </div>
+      </div>
       <h2 class="rotulo">Tema</h2>
       <div id="temas" class="temas"></div>
       <div id="opFundo" class="op-fundo">
@@ -153,8 +174,8 @@
   </section>
 </main>
 
-<script src="story.js?v=12"></script>
-<script src="leituras.js?v=12"></script>
-<script src="app.js?v=12"></script>
+<script src="story.js?v=13"></script>
+<script src="leituras.js?v=13"></script>
+<script src="app.js?v=13"></script>
 </body>
 </html>

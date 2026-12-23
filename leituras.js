@@ -24,9 +24,12 @@
     });
   }
 
+  // a data é opcional: sem ela, vale o dia em que a leitura foi salva
+  const quando = l => (l.data ? new Date(l.data + 'T12:00').getTime() : l.criado);
+
   window.Leituras = {
     novoId: () => Date.now().toString(36) + Math.random().toString(36).slice(2, 10),
-    todas: async () => (await usar('readonly', s => s.getAll())).sort((a, b) => b.criado - a.criado),
+    todas: async () => (await usar('readonly', s => s.getAll())).sort((a, b) => quando(b) - quando(a) || b.criado - a.criado),
     salvar: l => usar('readwrite', s => s.put(l)),
     salvarVarias: ls => usar('readwrite', s => { ls.forEach(l => s.put(l)); }),
     excluir: id => usar('readwrite', s => s.delete(id)),
